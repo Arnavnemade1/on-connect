@@ -1,3 +1,4 @@
+import { BASE_FAMILY, MORE_GLOSSARY, MORE_TOPICS, type Family } from "./content-more";
 // DRAFT educational content. Must be reviewed by a clinician before real use.
 /** Five developmental communication profiles (spec 4.1). Age is a starting point, never a measure of ability. */
 export type Level = "3-5" | "6-8" | "9-12" | "13-15" | "16-18";
@@ -9,8 +10,10 @@ export interface Topic {
   example: string;                  // familiar comparison
   terms: string[];                  // glossary ids
   questions: string[];
+  fam?: Family;                     // color family in the procedure explorer
 }
 export const GLOSSARY: Record<string, string> = {
+  ...MORE_GLOSSARY,
   tissue: "Tissue is the material your body is made of, like muscle or skin. It is made of tiny building blocks called cells.",
   cell: "Cells are the tiny building blocks of your body. You need a microscope to see them.",
   sample: "A sample is a small piece taken so it can be studied closely.",
@@ -22,7 +25,7 @@ export const GLOSSARY: Record<string, string> = {
   tumor: "A tumor is a group of cells that grew more than they should.",
   procedure: "A procedure is something a healthcare team does to learn about or help your body.",
 };
-export const TOPICS: Topic[] = [
+const BASE_TOPICS: Topic[] = [
   { id: "biopsy", title: "Biopsy", keywords: ["biopsy", "biopsies", "tissue sample"],
     why: {
       "3-5": "Doctors take a teeny piece from inside your body so they can look at it closely. You get medicine first, so it does not hurt. A grown-up you trust can be close by.",
@@ -83,7 +86,7 @@ export const TOPICS: Topic[] = [
     example: "It is like checking the dashboard lights in a car to see if everything is running well.",
     terms: ["cell", "sample"],
     questions: ["Is there a way to make it more comfortable, like numbing cream?", "What are you checking for?"] },
-  { id: "catheter", title: "Catheter placement", keywords: ["catheter", "port", "central line", "picc"],
+  { id: "catheter", title: "Catheter placement", keywords: ["catheter", "port", "central line", "central venous catheter", "port access"],
     why: {
       "3-5": "Doctors put a soft, tiny tube under your skin so medicine can go in without lots of pokes. You get medicine so you sleep or feel comfy.",
       "6-8": "A catheter is a thin, soft tube that doctors place under the skin so medicine and blood tests are easier. Doctors help you stay comfortable while it is placed.",
@@ -132,5 +135,6 @@ export const TOPICS: Topic[] = [
     terms: ["tumor", "cell", "imaging"],
     questions: ["Can you explain my diagnosis in plain words?", "What should I expect next?", "Who can I ask when I think of questions later?"] },
 ];
+export const TOPICS: Topic[] = [...BASE_TOPICS.map(t => ({ ...t, fam: BASE_FAMILY[t.id] })), ...MORE_TOPICS];
 export const SOURCE = { title: "Onconnect approved content (draft)", org: "Onconnect", reviewed: "Pending clinician review" };
 export const PROFILES: Record<Level, string> = { "3-5": "Preschool", "6-8": "Early school age", "9-12": "Middle childhood", "13-15": "Early adolescence", "16-18": "Later adolescence" };

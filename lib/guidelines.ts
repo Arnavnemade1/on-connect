@@ -41,10 +41,14 @@ export const GREF_BY_KEY = Object.fromEntries(GREFS.map(r => [r.key, r])) as Rec
 export const strength = (g: Guideline) => g.noSpecificEvidence ? "No specific evidence (fallback)" : /systematic/i.test(g.type) ? "Systematic review" : /study/i.test(g.type) ? "Study" : /guideline/i.test(g.type) ? "Guideline" : "Expert opinion";
 
 const TOPIC_ALIAS: Record<string, GTopic> = { diagnosis: "diagnosis", mri: "mri", ct: "ct", ultrasound: "ultrasound", bloodtest: "bloodtest", catheter: "catheter", biopsy: "biopsy", embolization: "embolization", ablation: "ablation" };
+/** Topics added in v0.8 have no matrix row of their own yet. Each borrows the row for the most similar experience
+ *  (needle procedure with numbing and positioning, scan with lying still, painless gel-and-wand test, line or tube care),
+ *  and the trace says so. Writing dedicated rows is listed as future work rather than filled in. */
+export const GUIDE_PROXY: Record<string, GTopic> = { lp: "biopsy", bonemarrow: "biopsy", anesthesia: "biopsy", pet: "ct", xray: "ct", bonescan: "ct", radiation: "ct", echo: "ultrasound", hearing: "ultrasound", picc: "catheter", ngtube: "catheter", transplant: "catheter", chemo: "catheter", transfusion: "bloodtest" };
 export interface GuidanceCtx { emotion?: boolean; caregiver?: boolean; nonEnglish?: boolean; }
 /** Rows that apply to this reader and topic: the profile × situation cell, plus the cross-cutting rows that fit the context. */
 export function guidanceFor(level: Level, topicId: string | null, ctx: GuidanceCtx = {}): Guideline[] {
-  const t = topicId ? TOPIC_ALIAS[topicId] : undefined;
+  const t = topicId ? TOPIC_ALIAS[topicId] ?? GUIDE_PROXY[topicId] : undefined;
   const cell = t ? GUIDELINES.filter(g => g.age === level && g.topic === t) : [];
   const cross = GUIDELINES.filter(g => g.crossCutting && (g.topic === "scope" || g.topic === "teachback" || (g.topic === "emotions" && ctx.emotion) || (g.topic === "caregivers" && ctx.caregiver) || (g.topic === "language" && ctx.nonEnglish)));
   return [...cell, ...cross];

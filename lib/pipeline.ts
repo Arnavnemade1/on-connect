@@ -11,7 +11,7 @@ import { label } from "./params";
 import { PROMPT_VERSION, VERSIONS } from "./versions";
 import { detectNeeds, matchOrgs, resourceText, type Org } from "./resources";
 import { acknowledged, strategyFor } from "./psych";
-import { guidanceFor, guidancePrompt, wordingCheck, GUIDELINE_VERSION } from "./guidelines";
+import { guidanceFor, guidancePrompt, wordingCheck, GUIDELINE_VERSION, GUIDE_PROXY } from "./guidelines";
 import { deidentify, redactionSummary, type Redaction } from "./deidentify";
 
 export { PROMPT_VERSION };
@@ -81,7 +81,7 @@ export async function run(inp: RunInput, emit: Emit = () => {}, signal?: AbortSi
   const gctx = { emotion: !!reply.psych?.expressed, caregiver: profile.role !== "child", nonEnglish: lang.code !== "en" };
   const applied = baseline || ageOnly || !plan ? [] : guidanceFor(plan.level, reply.topicId, gctx);
   const checkRows = guidanceFor(baseline || ageOnly || !plan ? clean.age : plan.level, reply.topicId, gctx);
-  if (!safetyStop) trace.push({ n: trace.length + 1, name: "GUIDELINES", component: "Developmental Adaptation Engine (evidence matrix)", call: `guidance(age=${plan?.level ?? clean.age}, topic=${reply.topicId ?? "none"})`, result: applied.length ? `${applied.map(g => g.id).join(", ")}${applied.some(g => g.noSpecificEvidence) ? " (no specific evidence for this cell; fallback guidance)" : ""}` : baseline || ageOnly ? "not applied in this evaluation arm" : "no matching row", status: applied.length ? "adapted" : "skipped" });
+  if (!safetyStop) trace.push({ n: trace.length + 1, name: "GUIDELINES", component: "Developmental Adaptation Engine (evidence matrix)", call: `guidance(age=${plan?.level ?? clean.age}, topic=${reply.topicId ?? "none"})`, result: applied.length ? `${applied.map(g => g.id).join(", ")}${applied.some(g => g.noSpecificEvidence) ? " (no specific evidence for this cell; fallback guidance)" : ""}${reply.topicId && GUIDE_PROXY[reply.topicId] ? ` (no row for this procedure yet; using the closest row, ${GUIDE_PROXY[reply.topicId]})` : ""}` : baseline || ageOnly ? "not applied in this evaluation arm" : "no matching row", status: applied.length ? "adapted" : "skipped" });
 
   if (llm && plan && !safetyStop) {
     const style = baseline ? "Explain clearly for a general audience." : [

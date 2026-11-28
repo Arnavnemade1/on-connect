@@ -5,7 +5,7 @@
 export type SourceType = "government" | "professional_society" | "pediatric_hospital" | "academic_medical";
 export interface Source { id: string; title: string; org: string; url: string; type: SourceType; reviewed: string | null; verified: string; topics: string[]; passages: string[]; }
 
-const V = "2026-11-27";
+const V = "2026-11-27"; const V2 = "2026-11-28";
 export const SOURCES: Source[] = [
   { id: "medline-biopsy", title: "Biopsy", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/biopsy.html", type: "government", reviewed: null, verified: V, topics: ["biopsy", "diagnosis"],
     passages: ["A doctor called a pathologist looks at the cells or tissue under a microscope to check for damage or disease.", "In most cases, a biopsy is the only test that can tell for sure if a suspicious area is cancer.", "A needle biopsy removes tissue with a needle passed through your skin to the site of the problem."] },
@@ -57,6 +57,49 @@ export const SOURCES: Source[] = [
     passages: ["To cope with fears and worries, it often helps to be informed.", "The more you know, the more in control you'll feel."] },
   { id: "sir-patients", title: "Interventional radiology for patients", org: "Society of Interventional Radiology", url: "https://www.sirweb.org/patients/", type: "professional_society", reviewed: null, verified: V, topics: ["ir"],
     passages: ["Interventional radiology (IR) uses advanced imaging, including X-rays, CT, MRI and ultrasound, to pinpoint problems inside the body and guide minimally invasive treatments in real time."] },
+  // v0.8 knowledge-bank expansion: fetched 2026-11-28, HTTP 200, title checked, every passage matched verbatim on the page.
+  { id: "medline-csf", title: "Cerebrospinal fluid (CSF) collection", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/article/003428.htm", type: "government", reviewed: null, verified: V2, topics: ["lp"],
+    passages: ["Lumbar puncture (spinal tap) is the most common method.", "You will lie on your side with your knees pulled up toward the chest, and chin tucked downward.", "In most cases, the procedure takes about 30 minutes."] },
+  { id: "medline-bmtests", title: "Bone Marrow Tests", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/lab-tests/bone-marrow-tests/", type: "government", reviewed: null, verified: V2, topics: ["bonemarrow"],
+    passages: ["Bone marrow is a soft, spongy tissue found in the center of your bones.", "Bone marrow aspiration and bone marrow biopsy are usually done at the same time.", "Usually, the samples can be collected in about ten minutes."] },
+  { id: "medline-bmasp", title: "Bone marrow aspiration", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/article/003658.htm", type: "government", reviewed: null, verified: V2, topics: ["bonemarrow", "transplant"],
+    passages: ["Bone marrow is the soft tissue inside bones that helps form blood cells."] },
+  { id: "medline-pet", title: "PET scan", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/article/003827.htm", type: "government", reviewed: null, verified: V2, topics: ["pet"],
+    passages: ["A positron emission tomography (PET) scan is a type of imaging test.", "You will need to wait as the tracer is absorbed by your body.", "A PET scan causes no pain."] },
+  { id: "medline-xray", title: "X-Rays", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/xrays.html", type: "government", reviewed: null, verified: V2, topics: ["xray"],
+    passages: ["Bones absorb the most radiation and appear white.", "You will need to stay still for a short time while the image is taken.", "After an x-ray, you can return to normal activities right away."] },
+  { id: "medline-bonescan", title: "Bone scan", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/article/003833.htm", type: "government", reviewed: null, verified: V2, topics: ["bonescan"],
+    passages: ["A bone scan is an imaging test used to diagnose bone diseases and find out how severe they are.", "The scanning part of the test will last about 1 hour.", "During the scan, there is no pain."] },
+  { id: "medline-echo", title: "Echocardiogram", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/article/003869.htm", type: "government", reviewed: null, verified: V2, topics: ["echo"],
+    passages: ["An echocardiogram is a test that uses sound waves to create pictures of the heart.", "An echocardiogram shows the heart while it is beating."] },
+  { id: "kh-echo", title: "Echocardiogram", org: "Nemours KidsHealth", url: "https://kidshealth.org/en/parents/echo.html", type: "pediatric_hospital", reviewed: null, verified: V2, topics: ["echo"],
+    passages: ["Your child will feel some pressure from the wand, but an echocardiogram is not painful."] },
+  { id: "kh-hearing", title: "Hearing Tests", org: "Nemours KidsHealth", url: "https://kidshealth.org/en/parents/hear.html", type: "pediatric_hospital", reviewed: null, verified: V2, topics: ["hearing"],
+    passages: ["Many kids get behavioral hearing tests."] },
+  { id: "nci-late", title: "Late Effects of Treatment for Childhood Cancer (PDQ), Patient Version", org: "National Cancer Institute", url: "https://www.cancer.gov/types/childhood-cancers/late-effects-pdq", type: "government", reviewed: null, verified: V2, topics: ["hearing", "echo"],
+    passages: ["Radiation therapy to the brain and certain types of chemotherapy increase the risk of hearing loss.", "Radiation to the chest and certain types of chemotherapy increase the risk of heart and blood vessel late effects."] },
+  { id: "medline-picc", title: "Peripherally inserted central catheter - dressing change", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/patientinstructions/000462.htm", type: "government", reviewed: null, verified: V2, topics: ["picc", "catheter"],
+    passages: ["The PICC carries nutrients and medicines into your body.", "You should change the dressing about once a week."] },
+  { id: "medline-port", title: "Central venous catheters - ports", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/patientinstructions/000491.htm", type: "government", reviewed: null, verified: V2, topics: ["catheter"],
+    passages: ["The catheter helps carry nutrients and medicine into your body.", "You will be able to feel and see a quarter-sized bump under your skin where your port is."] },
+  { id: "nci-chemo", title: "Chemotherapy to Treat Cancer", org: "National Cancer Institute", url: "https://www.cancer.gov/about-cancer/treatment/types/chemotherapy", type: "government", reviewed: null, verified: V2, topics: ["chemo"],
+    passages: ["Chemotherapy works by killing or stopping the growth of cancer and other fast-growing cells.", "Side effects often get better or go away after you have finished chemotherapy."] },
+  { id: "kh-chemo", title: "Chemotherapy", org: "Nemours KidsHealth", url: "https://kidshealth.org/en/parents/chemotherapy.html", type: "pediatric_hospital", reviewed: null, verified: V2, topics: ["chemo"],
+    passages: ["The good news is that most side effects are temporary."] },
+  { id: "nci-radiation", title: "Radiation Therapy for Cancer", org: "National Cancer Institute", url: "https://www.cancer.gov/about-cancer/treatment/types/radiation-therapy", type: "government", reviewed: null, verified: V2, topics: ["radiation"],
+    passages: ["Radiation therapy kills cancer cells or slows their growth by damaging their DNA.", "Radiation therapy does not kill cancer cells right away."] },
+  { id: "kh-radiation", title: "Cancer Treatment: Radiation Therapy", org: "Nemours KidsHealth", url: "https://kidshealth.org/en/parents/radiation.html", type: "pediatric_hospital", reviewed: null, verified: V2, topics: ["radiation"],
+    passages: ["The treatment itself takes only minutes."] },
+  { id: "kh-anesthesia", title: "Types of Anesthesia", org: "Nemours KidsHealth", url: "https://kidshealth.org/en/parents/anesthesia-basics.html", type: "pediatric_hospital", reviewed: null, verified: V2, topics: ["anesthesia"],
+    passages: ["There are three main types of anesthesia: general, regional, and local.", "Most kids recover well from anesthesia and don’t have any complications from it."] },
+  { id: "medline-anesthesia", title: "Anesthesia", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/anesthesia.html", type: "government", reviewed: null, verified: V2, topics: ["anesthesia"],
+    passages: ["Anesthesia is generally safe."] },
+  { id: "medline-transfusion", title: "Blood Transfusion and Donation", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/bloodtransfusionanddonation.html", type: "government", reviewed: null, verified: V2, topics: ["transfusion"],
+    passages: ["Most blood transfusions go very smoothly.", "To keep blood safe, blood banks carefully screen donated blood."] },
+  { id: "nci-sct", title: "Stem Cell and Bone Marrow Transplants for Cancer", org: "National Cancer Institute", url: "https://www.cancer.gov/about-cancer/treatment/types/stem-cell-transplant", type: "government", reviewed: null, verified: V2, topics: ["transplant"],
+    passages: ["In a stem cell transplant, you receive healthy blood-forming stem cells through a needle in your vein."] },
+  { id: "medline-ng", title: "Nasogastric feeding tube", org: "MedlinePlus, U.S. National Library of Medicine", url: "https://medlineplus.gov/ency/patientinstructions/000182.htm", type: "government", reviewed: null, verified: V2, topics: ["ngtube"],
+    passages: ["A nasogastric tube (NG tube) is a special tube that carries food and medicine to the stomach through the nose."] },
 ];
 export const SOURCE_BY_ID = Object.fromEntries(SOURCES.map(s => [s.id, s])) as Record<string, Source>;
 export const TYPE_LABEL: Record<SourceType, string> = { government: "Government health agency", professional_society: "Professional society", pediatric_hospital: "Pediatric health system", academic_medical: "Academic medical center" };

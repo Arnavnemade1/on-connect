@@ -29,6 +29,8 @@ export const LABELS: Label[] = [
   { id: "heart", name: "Heart", ax: 138, ay: 142, side: "r", y: 140 }, { id: "liver", name: "Liver", ax: 88, ay: 184, side: "l", y: 184 },
   { id: "stomach", name: "Stomach & intestines", ax: 156, ay: 196, side: "r", y: 192 }, { id: "kidneys", name: "Kidneys", ax: 138, ay: 214, side: "r", y: 238 },
   { id: "bone", name: "Bones & marrow", ax: 98, ay: 330, side: "l", y: 330 }, { id: "vessels", name: "Blood vessels", ax: 134, ay: 340, side: "r", y: 340 },
+  { id: "ears", name: "Ears", ax: 97, ay: 40, side: "l", y: 40 }, { id: "lymph", name: "Lymph nodes", ax: 106, ay: 84, side: "l", y: 92 },
+  { id: "spine", name: "Spinal cord", ax: 120, ay: 120, side: "l", y: 130 }, { id: "spleen", name: "Spleen", ax: 158, ay: 182, side: "r", y: 166 },
 ];
 
 export default function Body({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
@@ -61,6 +63,11 @@ export default function Body({ selected, onSelect }: { selected: string; onSelec
       <Org id="kidneys">{both("M104 204 C97 204 95 214 99 223 C103 229 109 226 110 219 C108 213 110 206 104 204Z")}</Org>
       <Org id="vessels"><path className="hit" d="M124 150 C124 190 124 230 122 268 C116 300 112 330 108 384 C108 430 108 470 104 508 M122 268 C128 300 128 330 132 384 C132 430 132 470 136 508 M112 108 C96 104 78 108 64 120 C58 150 54 190 48 250 M128 108 C144 104 162 108 176 120 C182 150 186 190 192 250" />
         <path className="ln" d="M124 150 C124 190 124 230 122 268 C116 300 112 330 108 384 C108 430 108 470 104 508 M122 268 C128 300 128 330 132 384 C132 430 132 470 136 508 M112 108 C96 104 78 108 64 120 C58 150 54 190 48 250 M128 108 C144 104 162 108 176 120 C182 150 186 190 192 250" /></Org>
+
+      <Org id="spine"><path className="ln cord" d="M120 74 L120 236" /><path className="hit" d="M120 74 L120 236" /></Org>
+      <Org id="ears">{both("M96 32 C90 32 89 44 95 48 C98 46 98 36 96 32Z")}</Org>
+      <Org id="lymph">{[[110, 80], [130, 80], [106, 88], [134, 88], [78, 112], [162, 112], [100, 258], [140, 258], [112, 200], [128, 200]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="3.4" />)}</Org>
+      <Org id="spleen"><path d="M150 176 C158 172 166 178 164 188 C162 196 154 196 152 190 C150 186 146 180 150 176Z" /></Org>
 
       {LABELS.map(l => { const x = l.side === "r" ? 214 : 10; const on = selected === l.id; return (
         <g key={l.id} className={"lab" + (on ? " on" : "")} onClick={() => onSelect(l.id)} style={{ cursor: "pointer" }}>

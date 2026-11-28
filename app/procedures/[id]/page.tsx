@@ -7,6 +7,9 @@ import { GLOSSARY, PROFILES, TOPICS, type Level } from "@/lib/content";
 import { PROC, QUIZ } from "@/lib/more";
 import { useProfile, useViewed } from "@/lib/store";
 import { useReadAloud } from "@/components/Voice";
+import ProcedureDiagram from "@/components/ProcedureDiagram";
+import ImagePanel from "@/components/ImagePanel";
+import { FAMILY_LABEL } from "@/lib/content-more";
 
 export default function Procedure() {
   const { id } = useParams<{ id: string }>(); const t = TOPICS.find(x => x.id === id);
@@ -27,7 +30,10 @@ export default function Procedure() {
     <div className="tabs"><button className={mode === "guide" ? "on" : ""} onClick={() => setMode("guide")}>Guide</button><button className={mode === "walk" ? "on" : ""} onClick={() => { setMode("walk"); setI(0); }}>Interactive walkthrough</button>
       {mode === "guide" && <><span style={{ width: 16 }} />{(["simple", "standard", "detailed"] as const).map(x => <button key={x} className={"chip" + (depth === x ? " on" : "")} onClick={() => setDepth(x)}>{x}</button>)}</>}
       {mode === "walk" && <button className={"chip" + (simple ? " on" : "")} onClick={() => setSimple(s => !s)}>{simple ? "Simple mode" : "Standard mode"}</button>}</div>
+    {t.fam && <div className={`fam fam-${t.fam}`} style={{ margin: "4px 0 16px" }}><span className="famchip">{FAMILY_LABEL[t.fam]}</span></div>}
     {mode === "guide" ? <>
+      <ProcedureDiagram topicId={t.id} steps={t.steps} title={t.title} />
+      <ImagePanel topicId={t.id} title={t.title} age={profile.age} role={profile.role} />
       <div className="card"><h2>1. What is it?</h2><p>{t.why[lvl]}</p><div className="muted">Wording for ages {lvl} ({PROFILES[lvl]}).</div></div>
       {d && <div className="card"><h2>2. Why might doctors do this?</h2><p>{d.purpose}</p></div>}
       {d && depth !== "simple" && <div className="card"><h2>3. What equipment might be used?</h2><ul>{d.equipment.map(e => <li key={e}>{e}</li>)}</ul></div>}

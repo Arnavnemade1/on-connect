@@ -1,4 +1,7 @@
 "use client";
+import ProcedureDiagram, { SCENE as SCENE_MAP } from "@/components/ProcedureDiagram";
+import { TOPICS as TOPICS_ALL } from "@/lib/content";
+import { Images } from "lucide-react";
 // Pieces shown under each answer: where the information comes from, what adapted (with undo), and a quick teach-back check.
 import { useState } from "react";
 import { ArrowUpRight, BookmarkPlus, Check, MessageCircleQuestion, RotateCcw, X } from "lucide-react";
@@ -42,4 +45,12 @@ export function CareQuestions({ reply }: { reply: Reply }) {
   const saved = (t: string) => qs.some(q => q.text === t);
   return (<div className="careq" role="group" aria-label="Questions to ask your care team"><div className="careqh"><MessageCircleQuestion size={16} aria-hidden /><b>Questions to ask your care team</b><span className="muted">Only they can answer these for you.</span></div>
     <ul>{list.map(t => <li key={t}><span>{t}</span><button onClick={() => !saved(t) && setQs(x => [...x, { id: Math.random().toString(36).slice(2, 10), text: t, cat: reply.topicId ?? "general", answered: false }])} disabled={saved(t)} aria-label={saved(t) ? "Saved" : `Save: ${t}`}>{saved(t) ? <><Check size={14} />Saved</> : <><BookmarkPlus size={14} />Save</>}</button></li>)}</ul></div>);
+}
+
+/** Collapsible step-by-step picture for the answer's procedure. */
+export function AnswerDiagram({ reply }: { reply: Reply }) {
+  const [open, setOpen] = useState(false); const t = TOPICS_ALL.find(x => x.id === reply.topicId);
+  if (!t || !SCENE_MAP[t.id] || reply.safety) return null;
+  return (<div className="adiag">{open ? <ProcedureDiagram topicId={t.id} steps={t.steps} title={t.title} />
+    : <button className="btn alt sm" onClick={() => setOpen(true)}><Images size={14} /> See it step by step</button>}</div>);
 }
