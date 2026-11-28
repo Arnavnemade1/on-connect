@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, Bone, BookOpen, Bookmark, Calculator, ChartLine, ChevronDown, ChevronsLeft, Cloud, History, Award, Grid3x3, Layers, ChevronsRight, CircleHelp, ClipboardCheck, FileText, FlaskConical, GitCompare, HeartPulse, LayoutDashboard, Library, Lock, Menu, MessageSquarePlus, Microscope, Moon, PenLine, Plus, ScrollText, Search, ShieldCheck, Stethoscope, Sun, UserRound, Users, X, Sigma, type LucideIcon } from "lucide-react";
+import { Activity, Bone, BookOpen, Bookmark, Calculator, ChartLine, ChevronDown, ChevronsLeft, Cloud, History, Award, Grid3x3, Layers, ChevronsRight, CircleHelp, ClipboardCheck, FileText, FlaskConical, GitCompare, HeartPulse, LayoutDashboard, Library, Lock, Menu, MessageSquarePlus, Microscope, Palette, PenLine, Plus, ScrollText, Search, ShieldCheck, Stethoscope, Check, UserRound, Users, X, Sigma, type LucideIcon } from "lucide-react";
 import { useChat } from "@/lib/chat";
+import { THEMES, readTheme, resolveTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 
 const GROUPS: [string, [string, string, LucideIcon][]][] = [
   ["Learn", [["/dashboard", "Dashboard", LayoutDashboard], ["/procedures", "Procedure explorer", Stethoscope], ["/anatomy", "Anatomy", Bone], ["/words", "Medical words", BookOpen]]],
@@ -15,11 +16,14 @@ const PAGES = GROUPS.flatMap(([, l]) => l);
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(); const router = useRouter(); const { convos, activeId, select, newChat, remove } = useChat();
-  const [dark, setDark] = useState(false); const [size, setSize] = useState(100); const [rail, setRail] = useState(false);
+  const [theme, setTheme] = useState<ThemeChoice>("system"); const [tmenu, setTmenu] = useState(false); const [size, setSize] = useState(100); const [rail, setRail] = useState(false);
   const [shut, setShut] = useState<Record<string, boolean>>({}); const [pal, setPal] = useState(false); const [q, setQ] = useState(""); const [side, setSide] = useState(false); const [find, setFind] = useState("");
   const isChat = path === "/chat";
-  useEffect(() => { try { const t = localStorage.getItem("onc.theme"); setDark(t ? t === "dark" : true); setSize(Number(localStorage.getItem("onc.size")) || 100); setRail(localStorage.getItem("onc.rail") === "1"); } catch {} }, []);
-  useEffect(() => { document.documentElement.dataset.theme = path === "/" || path.startsWith("/admin") || dark ? "dark" : "light"; document.documentElement.style.fontSize = `${size}%`; try { localStorage.setItem("onc.theme", dark ? "dark" : "light"); localStorage.setItem("onc.size", String(size)); localStorage.setItem("onc.rail", rail ? "1" : "0"); } catch {} }, [dark, size, rail, path]);
+  useEffect(() => { try { setTheme(readTheme()); setSize(Number(localStorage.getItem("onc.size")) || 100); setRail(localStorage.getItem("onc.rail") === "1"); } catch {} }, []);
+  useEffect(() => {
+    const apply = () => { document.documentElement.dataset.theme = path === "/" || path.startsWith("/admin") ? "night" : resolveTheme(theme); }; apply();
+    const mq = matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", apply); return () => mq.removeEventListener("change", apply); }, [theme, path]);
+  useEffect(() => { document.documentElement.style.fontSize = `${size}%`; try { localStorage.setItem("onc.size", String(size)); localStorage.setItem("onc.rail", rail ? "1" : "0"); } catch {} }, [size, rail]);
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPal(o => !o); } if (e.key === "Escape") { setPal(false); setSide(false); } };
     addEventListener("keydown", h); return () => removeEventListener("keydown", h); }, []);
   useEffect(() => setSide(false), [path]);
@@ -46,12 +50,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <button onClick={() => { select(c.id); router.push("/chat"); }}>{c.title || "New chat"}</button>
             <button className="x" onClick={() => remove(c.id)} aria-label="Delete conversation"><X size={13} /></button></div>)}
         </div>
-        {GROUPS.map(([g, links]) => { const hasAct = links.some(([h]) => on(h)); const closed = !rail && (shut[g] ?? !hasAct); return <div key={g} className="navgrp">
+        {GROUPS.map(([g, links]) => { const hasAct = links.some(([h]) => on(h)); const closed = !rail && (shut[g] ?? !hasAct); return <div key={g} className={"navgrp g-" + g.toLowerCase()}>
           <button className={"grp lbl" + (closed ? " shut" : "")} onClick={() => setShut(o => ({ ...o, [g]: !closed }))} aria-expanded={!closed}>{g}<ChevronDown size={13} /></button>
           {!closed && links.map(([h, l, I]) => <Link key={h} href={h} title={l} className={on(h) ? "act" : ""}><I size={17} /><span className="lbl">{l}</span></Link>)}</div>; })}
       </nav>
       <div className="sidefoot">
-        <button className="ib" onClick={() => setDark(d => !d)} aria-label="Toggle dark mode" title="Toggle theme">{dark ? <Sun size={15} /> : <Moon size={15} />}</button>
+        <div className="tmenu"><button className="ib" onClick={() => setTmenu(o => !o)} aria-label="Color theme" aria-expanded={tmenu} title="Color theme"><Palette size={15} /></button>
+          {tmenu && <div className="tpop" role="menu">{THEMES.map(t => <button key={t.id} role="menuitemradio" aria-checked={theme === t.id} onClick={() => { setTheme(t.id); saveTheme(t.id); setTmenu(false); }}>
+            <span className={"tsw " + t.id} aria-hidden /><span><b>{t.label}</b><em>{t.hint}</em></span>{theme === t.id && <Check size={14} />}</button>)}</div>}</div>
         <button className="ib lbl" onClick={() => setSize(s => Math.max(85, s - 10))} aria-label="Smaller text">A−</button>
         <button className="ib lbl" onClick={() => setSize(s => Math.min(135, s + 10))} aria-label="Larger text">A+</button>
         <span className="lbl grow" /><span className="tag lbl" title="Not a medical device. Draft content.">prototype</span>
