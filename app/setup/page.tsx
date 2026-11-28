@@ -1,6 +1,7 @@
 "use client";
 // Patient profile (spec 6.1, 22.6): optional, gradual, easy to correct. Medical details are labelled as user-provided and never verified.
 // Every save is versioned with what changed (22.6 E). Memory is shown with full correction controls (22.2).
+import { VoiceSettings } from "@/components/Voice";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -71,7 +72,8 @@ export default function Setup() {
         <div className="chips">{STATEMENTS.map(([t, f]) => <Chip key={t} on={stmts.includes(t)} onClick={() => { if (!stmts.includes(t)) { setP(f(p)); setStmts([...stmts, t]); } else setStmts(stmts.filter(x => x !== t)); }}>{t}</Chip>)}</div>
         <p className="muted">These are preferences, not a description of how you feel or who you are.</p>
         <label>How much detail?</label><div className="chips">{(["short", "balanced", "detailed"] as const).map(d => <Chip key={d} on={p.detail === d} onClick={() => setP({ ...p, detail: d })}>{d === "short" ? "Short" : d === "balanced" ? "Balanced" : "Detailed"}</Chip>)}</div>
-        <label>Also</label><div className="chips">{FORMATS.map(([v, l]) => <Chip key={v} on={p.format.includes(v)} onClick={() => setP({ ...p, format: toggle(p.format, v) })}>{l}</Chip>)}</div></>}
+        <label>Also</label><div className="chips">{FORMATS.map(([v, l]) => <Chip key={v} on={p.format.includes(v)} onClick={() => setP({ ...p, format: toggle(p.format, v) })}>{l}</Chip>)}</div>
+        <VoiceSettings young={p.age === "3-5" || p.age === "6-8"} /></>}
       {step === 4 && <><h2>In your own words</h2>
         <p className="muted">What you are going through, what you have been told, what confuses you, how you like to learn. It is optional and not a medical record.</p>
         <textarea className="big" value={p.notes ?? ""} maxLength={4000} onChange={e => setP({ ...p, notes: e.target.value })} placeholder="In your own words…" aria-label="Notes for Onconnect" />

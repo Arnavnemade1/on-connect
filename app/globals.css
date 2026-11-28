@@ -560,3 +560,10 @@ td.ok{color:var(--ok)}td.bad{color:var(--bad)}.warnt{color:var(--warn);font-size
 .famchip{display:inline-flex;align-items:center;gap:6px;font:600 var(--t1) var(--sans);color:var(--ink);border:1px solid color-mix(in srgb,var(--fam) 45%,var(--line));background:color-mix(in srgb,var(--fam) var(--tint),var(--card));border-radius:999px;padding:3px 10px}
 .famchip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fam)}
 .famcard{border-top:3px solid var(--fam)!important}
+
+/* dictation meter */
+.rec{display:inline-flex;align-items:center;gap:3px;font:600 var(--t1) var(--sans);color:var(--c-coral);font-variant-numeric:tabular-nums;padding-right:4px}
+.rec i{display:block;width:3px;height:16px;border-radius:2px;background:var(--c-coral);transition:transform .08s linear;transform-origin:center}
+.rec i:last-of-type{margin-right:6px}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+label.inline{display:flex;align-items:center;gap:8px;font-weight:500}

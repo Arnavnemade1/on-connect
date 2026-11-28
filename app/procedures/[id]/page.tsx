@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { GLOSSARY, PROFILES, TOPICS, type Level } from "@/lib/content";
 import { PROC, QUIZ } from "@/lib/more";
 import { useProfile, useViewed } from "@/lib/store";
+import { useReadAloud } from "@/components/Voice";
 
 export default function Procedure() {
   const { id } = useParams<{ id: string }>(); const t = TOPICS.find(x => x.id === id);
@@ -18,7 +19,7 @@ export default function Procedure() {
   const quiz = QUIZ[t.id] ?? [];
   const stages = [{ n: "Introduction", b: [t.why[simple ? "6-8" : profile.age]] }, { n: "Meeting the medical team", b: ["You will usually meet the people who will take care of you, like nurses, a doctor and a technologist. They can answer questions before anything starts."] },
     ...(d ? [{ n: "General preparation", b: d.before }] : []), ...t.steps.map((s, k) => ({ n: `During · step ${k + 1}`, b: [s] })), ...(d ? [{ n: "Recovery and follow-up", b: d.after }] : [])];
-  const speak = (s: string) => { const sy = window.speechSynthesis; if (!sy) return; sy.cancel(); sy.speak(new SpeechSynthesisUtterance(s)); };
+  const voice = useReadAloud(); const speak = (s: string) => (voice.speaking === "proc" ? voice.stop() : voice.speak("proc", s));
   const last = i === stages.length;
   return (<>
     <Link href="/procedures" className="muted">← All procedures</Link>
@@ -43,7 +44,7 @@ export default function Procedure() {
         {stages[i].b.map(x => <p key={x}>{x}</p>)}
         <div className="banner">Question to think about or ask: {t.questions[i % t.questions.length]}</div>
         <div className="row"><button className="btn alt" disabled={i === 0} onClick={() => setI(i - 1)}>Previous</button><button className="btn" onClick={() => setI(i + 1)}>Next</button>
-          <button className="btn alt" onClick={() => speak(stages[i].b.join(" "))}><Volume2 size={15} /> Read aloud</button><Link className="btn alt" href="/procedures">Pause and exit</Link></div></>
+          <button className="btn alt" onClick={() => speak(stages[i].b.join(" "))}><Volume2 size={15} /> {voice.speaking === "proc" ? "Stop" : "Read aloud"}</button><Link className="btn alt" href="/procedures">Pause and exit</Link></div></>
       : <><h2>Quick check (optional)</h2>{quiz.map((q, k) => <div key={q.q} style={{ margin: "14px 0" }}><b>{q.q}</b><div className="chips" style={{ marginTop: 6 }}>{q.options.map((o, x) => <button key={o} className={"chip" + (ans[k] === x ? (x === q.answer ? " on" : "") : "")} style={ans[k] === x && x !== q.answer ? { borderColor: "#d9822b" } : undefined} onClick={() => setAns({ ...ans, [k]: x })}>{o}</button>)}</div>
         {ans[k] !== undefined && <div className="muted" style={{ marginTop: 4 }}>{ans[k] === q.answer ? "Yes, that's right." : "Not quite. Try another one."}</div>}</div>)}
         <div className="row"><button className="btn alt" onClick={() => setI(stages.length - 1)}>Back</button><button className="btn" onClick={() => setMode("guide")}>Finish</button></div></>}

@@ -2,7 +2,7 @@
 import { deidentify, redactionSummary } from "@/lib/deidentify";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, Check, Cloud, CloudOff, Copy, CornerDownRight, Download, Info, Magnet, Mic, PanelRight, Printer, RotateCw, Scan, ShieldCheck, Square, Stethoscope, ThumbsDown, ThumbsUp, Volume2, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, Check, Cloud, CloudOff, Copy, CornerDownRight, Download, Info, Magnet, Loader2, Mic, PanelRight, Printer, RotateCw, Scan, ShieldCheck, Square, Stethoscope, ThumbsDown, ThumbsUp, Volume2, X, type LucideIcon } from "lucide-react";
 import { useBookmarks, useChecks, useLog, useMemory, useProfile, useViewed, type LogEvent, type Msg } from "@/lib/store";
 import { WORDS } from "@/lib/more";
 import { useChat } from "@/lib/chat";
@@ -11,6 +11,8 @@ import { DEFAULT_MEMORY, recordCheck, reverseEvent } from "@/lib/memory";
 import { initialConfig } from "@/lib/params";
 import { AdaptLine, CareQuestions, Citations, TeachBack } from "@/components/AnswerExtras";
 import MessageReport from "@/components/MessageReport";
+import { readVoice, useDictation, useReadAloud } from "@/components/Voice";
+import { bumpUsage } from "@/lib/usage";
 import MemoryPanel from "@/components/MemoryPanel";
 import { useSync } from "@/components/SyncProvider";
 import { TOPICS } from "@/lib/content";
@@ -37,11 +39,13 @@ export default function Chat() {
   const msgs = active?.msgs ?? [];
   const [, setLog] = useLog(); const [marks, setMarks] = useBookmarks(); const [memory, setMemory] = useMemory(); const [, setViewed] = useViewed(); const [, setChecks] = useChecks(); const sync = useSync();
   /** Saves structured events to the account when signed in (spec 21.2). Local storage is always written first. */
+  const voice = useReadAloud();
+  const onDictated = useCallback((t: string, note?: string) => { if (t) { bumpUsage("dictation"); setInput(i => (i ? i + " " : "") + t); ta.current?.focus(); } if (note) say(note); }, []);
   const record = (kind: string, payload: Record<string, unknown>) => { if (sync.user) fetch("/api/record", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, ...payload }) }).catch(() => {}); };
   const [pick, setPick] = useState<{ text: string; x: number; y: number } | null>(null);
   const [input, setInput] = useState(""); const [live, setLive] = useState<Live | null>(null); const busy = live !== null;
   const [sel, setSel] = useState<string | null>(null); const [drawer, setDrawer] = useState(false);
-  const [listening, setListening] = useState(false); const [speaking, setSpeaking] = useState<string | null>(null); const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const [health, setHealth] = useState<Health | null>(null); const [toast, setToast] = useState<string | null>(null); const [fu, setFu] = useState<{ id: string; qs: string[] } | null>(null);
   const [announce, setAnnounce] = useState(""); const [tab, setTab] = useState<"answer" | "memory" | "trace">("answer"); const [pendingQ, setPendingQ] = useState<string | null>(null); const sentQ = useRef(false);
   const scroller = useRef<HTMLDivElement>(null); const ta = useRef<HTMLTextAreaElement>(null); const abort = useRef<AbortController | null>(null); const stick = useRef(true); const [away, setAway] = useState(false);
@@ -54,6 +58,7 @@ export default function Chat() {
   const checkHealth = useCallback(() => { setHealth(null); fetch("/api/health").then(r => r.json()).then(setHealth).catch(() => setHealth({ ok: false, status: "server unreachable", model: "" })); }, []);
   useEffect(checkHealth, [checkHealth]);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+  const dict = useDictation(onDictated, lang.code);
 
   useEffect(() => { if (!ready || !pready || sentQ.current) return; sentQ.current = true; const q = new URLSearchParams(location.search).get("q"); if (q) { history.replaceState(null, "", "/chat"); newChat(); setPendingQ(q); } }, [ready, pready, newChat]);
   useEffect(() => { if (pendingQ && !active) { const q = pendingQ; setPendingQ(null); send(q); } }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -99,7 +104,8 @@ export default function Chat() {
       const reply: Reply = { ...final, id };
       if (regenOf) removeMsg(regenOf.id);
       setMemory(reply.memory); if (reply.topicId) setViewed(v => [reply.topicId!, ...v.filter(x => x !== reply.topicId)].slice(0, 20));
-      addMsg({ id, role: "bot", text: reply.text, reply }); setSel(id); setLive(l => l && { ...l, text: reply.text, committed: true });
+      addMsg({ id, role: "bot", text: reply.text, reply }); setSel(id);
+      { const vp = readVoice(); let stored = false; try { stored = !!localStorage.getItem("onc.voice"); } catch { /* blocked */ } if (stored ? vp.auto : profile.age === "3-5" || profile.age === "6-8") { bumpUsage("readAloud"); voice.speak(id, reply.text, lang.speech); } } setLive(l => l && { ...l, text: reply.text, committed: true });
       const ev: LogEvent = { id, session: sid, signals: reply.signals, level: reply.plan?.level, events: reply.events?.length ?? 0, reversals: 0, emotion: reply.psych?.declined ? "declined" : reply.psych?.type ?? null, acknowledged: reply.psych?.expressed ? reply.psych.acknowledged : null, citeCoverage: reply.citations?.coverage ?? null, citeWeak: reply.citations?.weak ?? 0, checks: 0, checksCorrect: 0, latency: reply.latencyMs, memoryOps: (reply.ops ?? []).filter(o => o.op !== "accessed" && o.op !== "confirmed").length, stage: profile.stage || "", role: profile.role, resources: reply.resources?.length ?? 0, targetGrade: reply.plan?.targetGrade ?? null, ts: reply.ts ?? new Date().toISOString(), age: profile.age, detail: profile.detail, format: profile.format, topic: reply.topicId, adaptations: reply.adaptations, source: reply.source,
         coverage: reply.coverage ?? null, grade: reply.metrics?.grade ?? null, words: reply.metrics?.words ?? null, model: reply.model ?? "unknown", promptVersion: reply.promptVersion ?? "", safety: reply.safety, clarification: regenOf ? "REGENERATE" : clar, feedback: null, lang: reply.lang, mode: reply.mode };
       setLog(l => [...l, ev]); void shareAnswer(ev);
@@ -126,10 +132,7 @@ export default function Chat() {
   const stop = () => abort.current?.abort();
   const regen = (m: Msg) => { const u = [...msgs].reverse().find(x => x.role === "user"); if (u) send(u.text, "REGENERATE", m); };
   const fb = (id: string, f: Msg["feedback"]) => { patchMsg(id, { feedback: f }); setLog(l => l.map(e => e.id === id ? { ...e, feedback: f ?? null } : e)); };
-  const speak = (m: Msg) => { const s = window.speechSynthesis; if (!s) return say("Read aloud isn't supported in this browser."); if (speaking === m.id) { s.cancel(); setSpeaking(null); return; } s.cancel();
-    const u = new SpeechSynthesisUtterance(m.text.replace(/[*_`#]/g, "")); u.lang = lang.speech; u.onend = () => setSpeaking(null); setSpeaking(m.id); s.speak(u); };
-  const listen = () => { const SR = (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }); const C = SR.SpeechRecognition || SR.webkitSpeechRecognition; if (!C) return say("Voice input isn't supported in this browser. Try Chrome or Safari.");
-    const r = new C(); r.lang = lang.speech; r.onresult = (e: any) => setInput(e.results[0][0].transcript); r.onend = () => setListening(false); r.onerror = () => { setListening(false); say("Couldn't hear that. Check microphone permission."); }; setListening(true); r.start(); };
+  const speak = (m: Msg) => { if (voice.speaking === m.id) return voice.stop(); bumpUsage("readAloud"); voice.speak(m.id, m.text, lang.speech); };
   const copy = (m: Msg) => { navigator.clipboard?.writeText(m.text); setCopied(m.id); setTimeout(() => setCopied(null), 1200); };
   const save = (m: Msg) => setMarks(b => b.some(x => x.id === m.id) ? b.filter(x => x.id !== m.id) : [...b, { id: m.id, title: TOPICS.find(t => t.id === m.reply?.topicId)?.title ?? "Explanation", text: m.text, ts: new Date().toISOString() }]);
   const exportMd = () => { const body = msgs.map(m => `**${m.role === "user" ? "You" : "Onconnect"}:** ${m.text}`).join("\n\n"); const a = document.createElement("a");
@@ -151,7 +154,8 @@ export default function Chat() {
       <textarea ref={ta} rows={1} value={input} placeholder="Ask about a procedure, scan, or medical word" aria-label="Your question" maxLength={1000} dir="auto"
         onChange={e => { setInput(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(180, e.target.scrollHeight) + "px"; }}
         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} />
-      <button type="button" className={"icon" + (listening ? " on" : "")} onClick={listen} aria-label="Voice input" title="Voice input"><Mic size={19} /></button>
+      {dict.state === "recording" && <span className="rec" aria-live="polite"><i style={{ transform: `scaleY(${0.25 + dict.level * 0.75})` }} /><i style={{ transform: `scaleY(${0.2 + dict.level})` }} /><i style={{ transform: `scaleY(${0.25 + dict.level * 0.6})` }} />0:{String(dict.secs).padStart(2, "0")}</span>}
+      <button type="button" className={"icon" + (dict.state !== "idle" ? " on" : "")} onClick={dict.toggle} disabled={dict.state === "working"} aria-label={dict.state === "recording" ? "Stop recording" : "Speak your question"} title={dict.state === "recording" ? "Tap to stop" : dict.state === "working" ? "Writing down what you said" : "Speak your question"}>{dict.state === "working" ? <Loader2 size={19} className="spin" /> : dict.state === "recording" ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}</button>
       {busy ? <button type="button" className="send stopbtn" onClick={stop} aria-label="Stop answering"><Square size={13} fill="currentColor" /></button> : <button className="send" disabled={!input.trim()} aria-label="Send"><ArrowUp size={19} /></button>}
     </form>
     <div className="fine">General education only, not advice about your own care. Draft content pending clinician review.</div>
@@ -195,7 +199,7 @@ export default function Chat() {
                 <b>What Onconnect did not do</b><ul>{m.reply.notDone.map(u => <li key={u}>{u}</li>)}</ul></details>
               <div className={"acts" + (m.id === lastBot?.id ? " last" : "")}>
                 <button title="Copy" aria-label="Copy" onClick={() => copy(m)}>{copied === m.id ? <Check size={16} /> : <Copy size={16} />}</button>
-                <button title="Read aloud" aria-label="Read aloud" onClick={() => speak(m)}>{speaking === m.id ? <Square size={14} fill="currentColor" /> : <Volume2 size={16} />}</button>
+                <button title="Read aloud" aria-label="Read aloud" onClick={() => speak(m)}>{voice.speaking === m.id ? <Square size={14} fill="currentColor" /> : <Volume2 size={16} />}</button>
                 <button title="Helpful" aria-label="Helpful" className={m.feedback === "up" ? "on" : ""} onClick={() => fb(m.id, "up")}><ThumbsUp size={16} /></button>
                 <button title="Not helpful" aria-label="Not helpful" className={m.feedback === "down" ? "on" : ""} onClick={() => fb(m.id, "down")}><ThumbsDown size={16} /></button>
                 <button title="Save" aria-label="Save" className={marks.some(b => b.id === m.id) ? "on" : ""} onClick={() => save(m)}>{marks.some(b => b.id === m.id) ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}</button>
