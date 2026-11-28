@@ -4,6 +4,7 @@ import { clientIp, limited } from "@/lib/ratelimit";
 import { supabaseServer } from "@/lib/supabase/server";
 import { persistTurn } from "@/lib/persist";
 import type { Reply } from "@/lib/engine";
+import { deidentify } from "@/lib/deidentify";
 
 export const maxDuration = 60;
 type Body = RunInput & { stream?: boolean; userMessageId?: string; title?: string };
@@ -20,6 +21,9 @@ export async function POST(req: Request) {
   let b: Body;
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (typeof b?.question !== "string" || !b.question.trim()) return NextResponse.json({ error: "Missing question" }, { status: 400 });
+  // Identifiers are removed here, before the model call and before storage. The pipeline reports what was removed.
+  const di = deidentify(b.question); if (di.total) { b.question = di.text; b.redactions = [...(Array.isArray(b.redactions) ? b.redactions : []), ...di.redactions]; }
+  if (typeof b.title === "string") b.title = deidentify(b.title).text;
 
   if (!b.stream) { const reply = await run(b, undefined, req.signal); await save(b, reply); return NextResponse.json(reply); }
 

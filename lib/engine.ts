@@ -14,9 +14,9 @@ export const CARE_STAGES: [CareStage, string][] = [["newly_diagnosed", "Newly di
 export interface Profile {
   role: Role; age: Level; detail: "short" | "balanced" | "detailed"; format: ("steps" | "examples" | "define" | "check")[];
   topics: string[]; concerns: string[]; notes: string; updatedAt: string; lang?: string;
-  name?: string; stage?: CareStage; procedures?: string[]; diagnosis?: string; accessibility?: string; caregiver?: "yes" | "sometimes" | "no" | "";
+  stage?: CareStage; procedures?: string[]; diagnosis?: string; accessibility?: string; caregiver?: "yes" | "sometimes" | "no" | "";
 }
-export const DEFAULT_PROFILE: Profile = { role: "child", age: "9-12", detail: "balanced", format: ["define", "examples"], topics: [], concerns: [], notes: "", updatedAt: "", lang: "en", name: "", stage: "", procedures: [], diagnosis: "", accessibility: "", caregiver: "" };
+export const DEFAULT_PROFILE: Profile = { role: "child", age: "9-12", detail: "balanced", format: ["define", "examples"], topics: [], concerns: [], notes: "", updatedAt: "", lang: "en", stage: "", procedures: [], diagnosis: "", accessibility: "", caregiver: "" };
 
 export interface TraceStep { n: number; name: string; component?: string; call: string; result: string; status: "ok" | "adapted" | "triggered" | "skipped"; }
 export interface Plan { level: Level; effDetail: 0 | 1 | 2; steps: boolean; examples: boolean; define: boolean; alt: boolean; targetGrade: number; maxWords: number; nTerms: number; visual: boolean; pacing: "slower" | "standard"; concepts: 0 | 1 | 2; terminology: 0 | 1 | 2; }
@@ -29,6 +29,7 @@ export interface Reply {
   config?: Config; configBefore?: Config; events?: AdaptEvent[]; ops?: MemOp[]; psych?: Psych; revise?: string | null; sources?: string[]; citations?: import("./sources").CitationReport;
   teachback?: { topic: string; q: Q; index: number } | null; versions?: Record<string, string>; conv?: string | null; latencyMs?: number; resources?: { id: string; name: string; category: string; url: string }[];
   careQuestions?: string[];
+  redactions?: import("./deidentify").Redaction[];
   guidance?: { applied: string[]; checked: string[]; hits: import("./guidelines").WordingHit[]; version: string };
 }
 

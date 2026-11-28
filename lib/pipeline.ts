@@ -12,10 +12,11 @@ import { PROMPT_VERSION, VERSIONS } from "./versions";
 import { detectNeeds, matchOrgs, resourceText, type Org } from "./resources";
 import { acknowledged, strategyFor } from "./psych";
 import { guidanceFor, guidancePrompt, wordingCheck, GUIDELINE_VERSION } from "./guidelines";
+import { deidentify, redactionSummary, type Redaction } from "./deidentify";
 
 export { PROMPT_VERSION };
 export interface HistoryTurn { role: "user" | "bot"; text: string; }
-export interface RunInput { question: string; profile: Profile; lastTopic: string | null; memory?: Memory; history?: HistoryTurn[]; mode?: "adaptive" | "baseline" | "age"; conversationId?: string | null; messageId?: string | null; }
+export interface RunInput { question: string; profile: Profile; lastTopic: string | null; memory?: Memory; history?: HistoryTurn[]; mode?: "adaptive" | "baseline" | "age"; conversationId?: string | null; messageId?: string | null; redactions?: Redaction[]; }
 export type Emit = (e: { t: "delta"; d: string } | { t: "replace"; text: string } | { t: "status"; s: string }) => void;
 
 const AGES = LEVELS as string[], DETAILS = ["short", "balanced", "detailed"], ROLES = ["child", "caregiver", "together"], FORMATS = ["steps", "examples", "define", "check"], STAGES = CARE_STAGES.map(s => s[0] as string);
@@ -27,9 +28,9 @@ export function cleanProfile(p: Partial<Profile> | undefined): Profile {
   return {
     role: ROLES.includes(p?.role as string) ? p!.role! : d.role, age: AGES.includes(age as string) ? (age as Profile["age"]) : d.age, detail: DETAILS.includes(p?.detail as string) ? p!.detail! : d.detail,
     format: Array.isArray(p?.format) ? p!.format.filter(f => FORMATS.includes(f)) : d.format, topics: Array.isArray(p?.topics) ? p!.topics.filter(x => typeof x === "string").slice(0, 20) : [],
-    concerns: Array.isArray(p?.concerns) ? p!.concerns.filter(x => typeof x === "string").slice(0, 10).map(x => x.slice(0, 200)) : [], notes: str(p?.notes, 4000),
-    updatedAt: str(p?.updatedAt, 40), lang: langOf(p?.lang).code, name: str(p?.name, 40), stage: STAGES.includes(p?.stage as string) ? p!.stage : "",
-    procedures: Array.isArray(p?.procedures) ? p!.procedures.filter(x => typeof x === "string").slice(0, 10).map(x => x.slice(0, 60)) : [], diagnosis: str(p?.diagnosis, 200), accessibility: str(p?.accessibility, 400),
+    concerns: Array.isArray(p?.concerns) ? p!.concerns.filter(x => typeof x === "string").slice(0, 10).map(x => deidentify(x.slice(0, 200)).text) : [], notes: deidentify(str(p?.notes, 4000)).text,
+    updatedAt: str(p?.updatedAt, 40), lang: langOf(p?.lang).code, stage: STAGES.includes(p?.stage as string) ? p!.stage : "",
+    procedures: Array.isArray(p?.procedures) ? p!.procedures.filter(x => typeof x === "string").slice(0, 10).map(x => x.slice(0, 60)) : [], diagnosis: deidentify(str(p?.diagnosis, 200)).text, accessibility: deidentify(str(p?.accessibility, 400)).text,
     caregiver: (["yes", "sometimes", "no"] as const).includes(p?.caregiver as "yes") ? p!.caregiver : "",
   };
 }
@@ -37,7 +38,7 @@ export function cleanHistory(h: HistoryTurn[] | undefined): Turn[] {
   const turns: Turn[] = [];
   for (const m of (Array.isArray(h) ? h : []).slice(-8)) {
     if (!m || typeof m.text !== "string" || !m.text.trim()) continue;
-    const role = m.role === "user" ? "user" : "model"; const text = m.text.slice(0, 1500); const last = turns[turns.length - 1];
+    const role = m.role === "user" ? "user" : "model"; const text = deidentify(m.text.slice(0, 1500)).text; const last = turns[turns.length - 1];
     if (last && last.role === role) last.text += "\n" + text; else turns.push({ role, text });
   }
   while (turns.length && turns[0].role !== "user") turns.shift();
@@ -64,8 +65,12 @@ export async function run(inp: RunInput, emit: Emit = () => {}, signal?: AbortSi
   const profile: Profile = baseline ? { ...DEFAULT_PROFILE, age: "13-15", format: [], notes: "", lang: "en" } : ageOnly ? { ...DEFAULT_PROFILE, age: clean.age, detail: "balanced", format: [], notes: "", lang: "en" } : clean;
   const memory = baseline || ageOnly ? DEFAULT_MEMORY : migrateMemory(inp.memory ?? DEFAULT_MEMORY);
   const conv = typeof inp.conversationId === "string" ? inp.conversationId.slice(0, 40) : null;
-  const q = String(inp.question ?? "").slice(0, 1000); const lang = langOf(profile.lang);
+  const di = deidentify(String(inp.question ?? "").slice(0, 1000)); const q = di.text; const lang = langOf(profile.lang);
+  const prior: Redaction[] = Array.isArray(inp.redactions) ? inp.redactions.filter(r => r && typeof r.kind === "string" && Number.isFinite(r.count)) : [];
+  const redactions = [...prior, ...di.redactions];
   const reply = respond(q, profile, inp.lastTopic, memory, { conv }); reply.lang = lang.code; reply.mode = inp.mode ?? "adaptive";
+  reply.trace.unshift({ n: 0, name: "DEIDENTIFY", component: "Privacy filter (HIPAA Safe Harbor identifiers)", call: "deidentify(message, history, profile notes)", result: redactions.length ? `removed ${redactionSummary(redactions)} before the model or storage saw it` : "no names, contact details, record numbers or full dates found", status: redactions.length ? "adapted" : "ok" });
+  reply.trace.forEach((s, i) => { s.n = i + 1; }); if (redactions.length) reply.redactions = redactions;
   const llm = pickLLM(); const MODEL = llm?.model ?? ""; const topic = TOPICS.find(t => t.id === reply.topicId);
   const { plan, trace } = reply; const cfg = reply.config!; const safetyStop = reply.safety?.startsWith("SUPPORT");
   const sources: Source[] = baseline ? retrieve(topic?.id ?? null, q, false) : (reply.sources ?? []).map(id => SOURCE_BY_ID[id]).filter(Boolean);
@@ -93,7 +98,6 @@ export async function run(inp: RunInput, emit: Emit = () => {}, signal?: AbortSi
     const psychLine = reply.psych?.strategy && !baseline ? ` Emotional context: ${reply.psych.strategy}. ${strategyFor({ expressed: !!reply.psych.type, type: reply.psych.type as never, declines: reply.psych.declined, crisis: false, quote: null }, cfg.emotional_followup === 1, cfg.reading_level <= 1)?.instructions ?? ""} Never promise outcomes. Do not label or diagnose feelings.` : "";
     const langLine = lang.code === "en" ? "" : ` Write your entire answer in ${lang.name} (${lang.native}), at the same reading level, keeping medical terms accurate. Keep the [n] citation markers.`;
     const ctx = baseline ? "" : [
-      profile.name ? `The reader likes to be called ${profile.name}.` : "",
       profile.stage ? `Care stage (said by the user, unverified): ${CARE_STAGES.find(s => s[0] === profile.stage)?.[1]}.` : "",
       profile.procedures?.length ? `Procedures they mentioned (user-provided, not verified; use only if relevant): ${profile.procedures.join(", ")}.` : "",
       accessed.length ? `What memory says (use only if relevant): ${accessed.slice(0, 6).join("; ")}.` : "",

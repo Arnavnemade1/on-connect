@@ -25,7 +25,7 @@ const STATEMENTS: [string, (p: Profile) => Profile][] = [
   ["Please explain medical words when you use them.", p => ({ ...p, format: [...new Set([...p.format, "define" as const])] })],
 ];
 interface Version { ts: string; changes: string[]; }
-const FIELDS: [keyof Profile, string][] = [["role", "Role"], ["name", "Preferred name"], ["age", "Age range"], ["lang", "Language"], ["caregiver", "Caregiver involvement"], ["accessibility", "Accessibility"], ["stage", "Care stage"], ["procedures", "Procedures"], ["diagnosis", "Diagnosis (user-provided)"], ["topics", "Topics"], ["concerns", "Concerns"], ["detail", "Detail"], ["format", "Preferences"], ["notes", "Notes"]];
+const FIELDS: [keyof Profile, string][] = [["role", "Role"], ["age", "Age range"], ["lang", "Language"], ["caregiver", "Caregiver involvement"], ["accessibility", "Accessibility"], ["stage", "Care stage"], ["procedures", "Procedures"], ["diagnosis", "Diagnosis (user-provided)"], ["topics", "Topics"], ["concerns", "Concerns"], ["detail", "Detail"], ["format", "Preferences"], ["notes", "Notes"]];
 const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") || "none" : typeof v === "string" ? (v.length > 60 ? `${v.length} characters` : v || "none") : String(v ?? "none"));
 
 export default function Setup() {
@@ -51,7 +51,7 @@ export default function Setup() {
       {step === 0 && <><h2>About you</h2>
         <label>Who is using Onconnect?</label>
         <div className="chips">{([["child", "I'm the patient"], ["caregiver", "I'm a parent or caregiver"], ["together", "We're using it together"]] as const).map(([v, l]) => <Chip key={v} on={p.role === v} onClick={() => setP({ ...p, role: v })}>{l}</Chip>)}</div>
-        <label htmlFor="nm">What should Onconnect call you? <span className="muted">(a nickname is fine)</span></label><input id="nm" type="text" maxLength={40} value={p.name ?? ""} onChange={e => setP({ ...p, name: e.target.value })} placeholder="Optional" />
+        <p className="muted">We never ask for your name, birthday or address, and we remove them if you type them in a message.</p>
         <label>Age range</label><div className="chips">{LEVELS.map(a => <Chip key={a} on={p.age === a} onClick={() => setP({ ...p, age: a })}>{a} <span className="muted">{PROFILES[a]}</span></Chip>)}</div>
         <p className="muted">Age sets a starting point for how things are explained. It is never treated as a measure of what someone understands.</p>
         <label>Language for answers</label><div className="chips">{LANGS.map(l => <Chip key={l.code} on={(p.lang ?? "en") === l.code} onClick={() => setP({ ...p, lang: l.code })}>{l.native}</Chip>)}</div>

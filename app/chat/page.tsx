@@ -1,4 +1,5 @@
 "use client";
+import { deidentify, redactionSummary } from "@/lib/deidentify";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, Check, Cloud, CloudOff, Copy, CornerDownRight, Download, Info, Magnet, Mic, PanelRight, Printer, RotateCw, Scan, ShieldCheck, Square, Stethoscope, ThumbsDown, ThumbsUp, Volume2, X, type LucideIcon } from "lucide-react";
@@ -65,8 +66,10 @@ export default function Chat() {
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, [busy]);
 
-  async function send(q: string, clar: string | null = null, regenOf: Msg | null = null) {
-    if (!q.trim() || busy) return;
+  async function send(raw: string, clar: string | null = null, regenOf: Msg | null = null) {
+    if (!raw.trim() || busy) return;
+    // Names, contact details, record numbers and full dates never leave this device or get saved.
+    const di = deidentify(raw); const q = di.text; if (di.total) say(`For your privacy we removed ${redactionSummary(di.redactions)} before sending.`);
     const base = regenOf ? msgs.slice(0, msgs.findLastIndex(m => m.role === "user")) : msgs;          // history excludes the turn being (re)answered
     const last = [...base].reverse().find(m => m.reply?.topicId)?.reply?.topicId ?? null;
     const memIn = regenOf ? ([...base].reverse().find(m => m.reply)?.reply?.memory ?? DEFAULT_MEMORY) : memory;   // regenerate must not double-count signals
@@ -77,7 +80,7 @@ export default function Chat() {
     const id = uid(); const ac = new AbortController(); abort.current = ac; let text = "";
     setLive({ id, text: "", status: "Thinking", committed: false });
     try {
-      const r = await fetch("/api/chat", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q, profile, lastTopic: last, memory: memIn, history, stream: true, conversationId: sid, messageId: id, userMessageId: userMsgId, title: active?.title ?? q.slice(0, 48) }) });
+      const r = await fetch("/api/chat", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q, redactions: di.redactions, profile, lastTopic: last, memory: memIn, history, stream: true, conversationId: sid, messageId: id, userMessageId: userMsgId, title: active?.title ?? q.slice(0, 48) }) });
       if (!r.ok || !r.body) throw new Error(r.status === 429 ? "rate" : "http");
       const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let final: Reply | null = null;
       for (;;) {

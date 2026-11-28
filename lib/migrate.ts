@@ -1,7 +1,7 @@
 // Brings data saved by older versions up to the current shape, so old chats never crash new pages. Idempotent.
 // Schema 3: five developmental profiles (spec 4.1) and the structured memory (spec 7, 22.2).
 import { DEFAULT_MEMORY, migrateMemory } from "./memory";
-export const SCHEMA = 3;
+export const SCHEMA = 4;   // 4: names removed from saved profiles (de-identification)
 /** The old four bands map onto the five spec profiles by overlap: 9–11 → 9–12, 12–14 → 13–15, 15–17 → 16–18. */
 export const AGE_MAP: Record<string, string> = { "9-11": "9-12", "12-14": "13-15", "15-17": "16-18" };
 export const mapAge = <T,>(a: T): T => ((typeof a === "string" && AGE_MAP[a]) ? (AGE_MAP[a] as unknown as T) : a);
@@ -24,7 +24,7 @@ export function migrateStorage() {
     if (Number(localStorage.getItem("onc.schema")) >= SCHEMA) return;
     rewrite("onc.convos", migrateConvos);
     rewrite("onc.memory", migrateMemory);
-    rewrite("onc.profile", p => (p && typeof p === "object" ? { ...p, age: mapAge((p as { age?: unknown }).age) } : p));
+    rewrite("onc.profile", p => { if (!p || typeof p !== "object") return p; const { name: _drop, ...rest } = p as Record<string, unknown>; void _drop; return { ...rest, age: mapAge((p as { age?: unknown }).age) }; });
     for (const k of ["onc.log", "onc.study", "onc.eval", "onc.evalmem"]) rewrite(k, mapRows);
     localStorage.setItem("onc.schema", String(SCHEMA));
   } catch { /* corrupt storage: pages already fall back to defaults */ }
