@@ -17,7 +17,7 @@ export const VERSIONS = {
   knowledgeBase: KB_VERSION,
   safetyPolicy: "safety-1.2",
   memorySchema: "memory-3",
-  measurement: "metrics-1.2",
+  measurement: "metrics-2.0",
   guidelines: GUIDELINE_VERSION,
 } as const;
 export type Versions = typeof VERSIONS;

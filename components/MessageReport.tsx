@@ -1,6 +1,9 @@
 "use client";
 // Message report (spec 9.1 A–H, 14.1): what was intended, what the output measured, and why.
 // Every number comes from the same builder as the session report. Missing data is left out, not shown as "n/a".
+import { useCheckins } from "@/lib/store";
+import { MEASURES, normValue, SELF_REPORT_NOTE } from "@/lib/quant";
+import { Spark } from "@/components/charts";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, Download, Info, Minus, Quote, X } from "lucide-react";
@@ -19,6 +22,20 @@ const STATUS: Record<string, string> = { ok: "ran", adapted: "adapted", triggere
 const dash = (s: string) => s.replace("-", "–");
 const refShort = (k: string) => { const r = GREF_BY_KEY[k]; if (!r) return k; const y = r.cite.match(/\((\d{4})\)/)?.[1]; return y ? `${r.cite.split(",")[0]}${/et al|&/.test(r.cite.split("(")[0]) ? " et al." : ""} ${y}` : r.cite.split(".")[0]; };
 const pct = (v: number, max: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
+
+/** Self-report check-ins up to this answer in the same conversation, with the one taken right after it highlighted. */
+function CheckinsAt({ reply, msg }: { reply: Reply; msg?: Msg }) {
+  const [all] = useCheckins(); const id = msg?.id ?? reply.id; const conv = reply.conv ?? null;
+  const mine = all.filter(c => c.conv === conv).sort((a, b) => a.ts.localeCompare(b.ts)); const at = mine.findIndex(c => c.msgId === id);
+  const upto = at >= 0 ? mine.slice(0, at + 1) : mine.filter(c => !reply.ts || c.ts <= reply.ts);
+  if (!upto.length) return null;
+  const cur = at >= 0 ? mine[at] : null;
+  return <Section title="Check-ins so far" aside={cur ? "taken right after this answer" : "before this answer"}>
+    <table className="qt"><tbody>{MEASURES.map(m => { const pts = upto.map((c, i) => ({ x: i, y: normValue(c, m.id) })).filter((p): p is { x: number; y: number } => p.y != null);
+      if (!pts.length) return null; const v = cur ? normValue(cur, m.id) : null;
+      return <tr key={m.id}><td><i className={`sw s-${m.id}`} />{m.label}</td><td><b>{v ?? pts[pts.length - 1].y}</b><span className="muted"> / 100</span></td><td><Spark id={m.id} points={pts} /></td><td className="muted">{pts.length} {pts.length === 1 ? "reading" : "readings"}</td></tr>; })}</tbody></table>
+    <p className="muted" style={{ fontSize: "var(--t1)" }}>{SELF_REPORT_NOTE}</p></Section>;
+}
 
 function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return <section className="rp-sec"><header><h3>{title}</h3>{aside && <span className="muted">{aside}</span>}</header>{children}</section>;
@@ -65,6 +82,7 @@ export default function MessageReport({ reply: r, msg, next, profile, question =
         {c && c.coverage != null ? <><b>{c.citedFactual}<small> / {c.factual} facts</small></b><div className="rp-seg">{c.checks.map((k, i) => <i key={i} className={k.support} />)}</div></> : <b className="na">{r.sources?.length ? "Topic-level" : "None"}</b>}</div>
       <div className={"rp-tile " + (applicable.length && passed === applicable.length ? "ok" : C.some(k => k.state === "no") ? "bad" : "warn")}><span>Checks passed</span><b>{passed}<small> / {applicable.length}</small></b><div className="rp-seg">{applicable.map(k => <i key={k.id} className={k.state} />)}</div></div>
     </div>
+    <CheckinsAt reply={r} msg={msg} />
 
     {(events.length > 0 || r.revise || r.psych?.expressed || accessed.length > 0) && <Section title="Why it reads this way">
       <ol className="rp-causes">

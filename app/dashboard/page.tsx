@@ -4,11 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useChat } from "@/lib/chat";
 import { TOPICS } from "@/lib/content";
-import { useBookmarks, useChecked, useFeelings, useMemory, useProfile, useViewed } from "@/lib/store";
+import { useBookmarks, useChecked, useCheckins, useFeelings, useMemory, useProfile, useRetention, useViewed } from "@/lib/store";
+import { useMemo } from "react";
+import { acrossSessions, MEASURES, sessionQuant } from "@/lib/quant";
+import { Dumbbells, TrendChart } from "@/components/charts";
 
 export default function Dashboard() {
   const router = useRouter(); const { convos, select, ready } = useChat();
   const [profile, setProfile, pr] = useProfile(); const [viewed] = useViewed(); const [marks] = useBookmarks(); const [done, setDone] = useChecked(); const [mem] = useMemory(); const [feel] = useFeelings();
+  const [checkins] = useCheckins(); const [retention] = useRetention();
+  const sessions = useMemo(() => convos.filter(c => c.msgs.some(m => m.reply)).map(c => sessionQuant(c, checkins, retention)), [convos, checkins, retention]);
+  const x = useMemo(() => acrossSessions(sessions, checkins, retention), [sessions, checkins, retention]);
+  const latest = [...sessions].filter(s => MEASURES.some(m => s.self[m.id].n)).sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""))[0];
   if (!ready || !pr) return null;
   const hr = new Date().getHours(); const hello = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   const plan = profile.topics; const finished = plan.filter(id => done[id]).length;
@@ -19,6 +26,10 @@ export default function Dashboard() {
     <div className="eyebrow">Dashboard</div><h1>{hello}.</h1>
     <p className="muted">{profile.updatedAt ? `Profile: ages ${profile.age}, ${profile.detail} detail. Last updated ${new Date(profile.updatedAt).toLocaleDateString()}.` : <>You haven&apos;t built a profile yet. <Link href="/setup">Build one</Link> so explanations fit you.</>}</p>
     <div className="kpi"><div><b>{viewed.length}</b><span>Topics explored</span></div><div><b>{marks.length}</b><span>Saved explanations</span></div><div><b>{convos.length}</b><span>Conversations</span></div><div><b>{feel.length}</b><span>Check-ins</span></div></div>
+    {(latest || x.accuracy.n > 0) && <div className="card"><div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}><h2 style={{ margin: 0 }}>Your progress</h2><Link href="/report" className="muted">Full numbers</Link></div>
+      <div className="qgrid">{latest && <div><h3>Latest conversation</h3><Dumbbells rows={MEASURES.map(m => ({ id: m.id, label: m.label, first: latest.self[m.id].first, last: latest.self[m.id].last, better: m.better }))} /></div>}
+        {x.sessions > 1 && <div><h3>Across conversations</h3><TrendChart xLabel="conversation" series={MEASURES.map(m => ({ id: m.id, label: m.label, points: x.change[m.id].bySession }))} /></div>}</div>
+      <div className="nums"><div><b>{x.accuracy.pct == null ? "n/a" : `${x.accuracy.pct}%`}</b><span>Quick checks right</span></div><div><b>{x.retention.pct == null ? "n/a" : `${x.retention.pct}%`}</b><span>Remembered later</span></div><div><b>{x.turnsToUnderstand.mean ?? "n/a"}</b><span>Tries to understand</span></div></div></div>}
     <div className="dashgrid">
       <div className="card"><h2>My learning plan</h2>
         {plan.length === 0 ? <p className="muted">No topics yet. Pick some in <Link href="/setup">My profile</Link>.</p> : <>

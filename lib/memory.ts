@@ -54,7 +54,7 @@ const ST: [StatementKind, RegExp][] = [
 export function detectStatements(q: string): Statement[] {
   const out: Statement[] = [];
   for (const [kind, re] of ST) { const m = q.match(re); if (m) out.push({ kind, quote: m[0].slice(0, 120) }); }
-  const name = q.match(/\b(?:call me|my name is|i'?m called)\s+([A-Z][a-z]{1,20})\b/); if (name) out.push({ kind: "PREFERRED_NAME", value: name[1], quote: name[0] });
+  // Names are never remembered (de-identification): there is deliberately no PREFERRED_NAME detector.
   const pl = q.toLowerCase(); const proc = PROCS.find(p => new RegExp(`\\b${p}\\b`).test(pl));
   if (proc) {
     if (/\b(don'?t|do not|not sure|unsure)\b[^.?!]{0,40}\b(if|whether)\b[^.?!]{0,30}\b(my|the) (procedure|test|scan)\b|\b(i )?(don'?t|do not) know if (my|it'?s|it is)/i.test(q)) out.push({ kind: "UNSURE_PROCEDURE", value: PROC_ID[proc], quote: q.slice(0, 120) });
@@ -178,7 +178,7 @@ export function adapt(mIn: Memory, inp: AdaptInput): AdaptOutput {
     if (st.kind === "PREFERS_EXAMPLES") pref("analogy_usage", 2, "Finds examples and analogies helpful", "S5 stated preference for examples");
     if (st.kind === "PREFERS_DEFINITIONS") pref("definition_frequency", 2, "Wants medical words explained", "S6 asked for definitions");
     if (st.kind === "PREFERS_STEPS") pref("structure", 1, "Wants to know exactly what will happen, step by step", "S7 stated preference for steps");
-    if (st.kind === "PREFERRED_NAME") upsertRecord(m, ops, ts, inp.conv, "profile:name", { kind: "profile", content: `Preferred name: ${st.value}`, source: "user_statement", confidence: "high", status: "active", expiry: "never" }, "Stated directly");
+    // PREFERRED_NAME is no longer produced; old records are dropped in migrateMemory.
     if (st.kind === "HAS_PROCEDURE") upsertRecord(m, ops, ts, inp.conv, `medical:procedure:${st.value}`, { kind: "medical_context", content: `Upcoming or recent procedure: ${st.value} (said by reader, not clinically verified)`, source: "user_statement", confidence: "medium", status: "unconfirmed", expiry: "reconfirm_30d" }, "Reader mentioned it. Stored as unverified, never as a confirmed medical fact");
     if (st.kind === "UNSURE_PROCEDURE") {
       const ex = m.records.find(r => r.key === `medical:procedure:${st.value}` && r.status !== "deleted");
@@ -259,7 +259,7 @@ export const eventLabel = (e: AdaptEvent) => `${PARAM[e.param].label}: ${label(e
 /** Bring an older memory (schema 1 or 2: level shift, length bias, scaffolding) forward without losing the counts it learned. */
 export function migrateMemory(raw: unknown): Memory {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  if (o.schema === 3) return { ...DEFAULT_MEMORY, ...(o as unknown as Memory) };
+  if (o.schema === 3) { const m = { ...DEFAULT_MEMORY, ...(o as unknown as Memory) }; return Array.isArray(m.records) ? { ...m, records: m.records.filter(r => r.key !== "profile:name") } : m; }
   return { ...DEFAULT_MEMORY, confusion: (o.confusion as Record<string, number>) ?? {}, understood: (o.understood as Record<string, number>) ?? {}, turns: Number(o.turns) || 0 };
 }
 

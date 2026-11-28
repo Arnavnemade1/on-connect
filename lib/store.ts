@@ -46,3 +46,6 @@ export const useChecked = () => useLocal<Record<string, boolean>>("onc.plan", {}
 /** Memory, migrated on read so an old saved shape can never crash a page. */
 export const useMemory = (): [Memory, (v: Memory | ((p: Memory) => Memory)) => void, boolean] => { const [m, set, r] = useLocal<Memory>("onc.memory", DEFAULT_MEMORY); return [migrateMemory(m), set, r]; };
 export const useChecks = () => useLocal<CheckResult[]>("onc.checks", []);
+// metrics-2.0: self-report check-ins and delayed retention checks (lib/quant.ts).
+export const useCheckins = () => useLocal<import("./quant").CheckIn[]>("onc.checkins", []);
+export const useRetention = () => useLocal<import("./quant").RetentionItem[]>("onc.retention", []);

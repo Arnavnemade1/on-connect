@@ -2,8 +2,11 @@
 import { deidentify, redactionSummary } from "@/lib/deidentify";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, Check, Cloud, CloudOff, Copy, CornerDownRight, Download, Info, Magnet, Loader2, Mic, PanelRight, Printer, RotateCw, Scan, ShieldCheck, Square, Stethoscope, ThumbsDown, ThumbsUp, Volume2, X, type LucideIcon } from "lucide-react";
-import { useBookmarks, useChecks, useLog, useMemory, useProfile, useViewed, type LogEvent, type Msg } from "@/lib/store";
+import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, Check, Cloud, CloudOff, Copy, CornerDownRight, Download, Flag, Info, Magnet, Loader2, Mic, PanelRight, Printer, RotateCw, Scan, ShieldCheck, Square, Stethoscope, ThumbsDown, ThumbsUp, Volume2, X, type LucideIcon } from "lucide-react";
+import { useBookmarks, useChecks, useCheckins, useLocal, useLog, useMemory, useProfile, useRetention, useViewed, type LogEvent, type Msg } from "@/lib/store";
+import CheckInCard, { RetentionCard } from "@/components/CheckIn";
+import { askAfter, isDue, MEASURES, PRE_MEASURES, RETENTION_GAP, turnMeasures, type CheckIn } from "@/lib/quant";
+import { QUIZ } from "@/lib/more";
 import { WORDS } from "@/lib/more";
 import { useChat } from "@/lib/chat";
 import type { Reply } from "@/lib/engine";
@@ -40,6 +43,8 @@ export default function Chat() {
   const [, setLog] = useLog(); const [marks, setMarks] = useBookmarks(); const [memory, setMemory] = useMemory(); const [, setViewed] = useViewed(); const [, setChecks] = useChecks(); const sync = useSync();
   /** Saves structured events to the account when signed in (spec 21.2). Local storage is always written first. */
   const voice = useReadAloud();
+  const [checkins, setCheckins] = useCheckins(); const [retention, setRetention] = useRetention(); const [skips, setSkips] = useLocal<string[]>("onc.ciskip", []);
+  const [pendingPre, setPendingPre] = useState<string | null>(null); const [post, setPost] = useState(false);
   const onDictated = useCallback((t: string, note?: string) => { if (t) { bumpUsage("dictation"); setInput(i => (i ? i + " " : "") + t); ta.current?.focus(); } if (note) say(note); }, []);
   const record = (kind: string, payload: Record<string, unknown>) => { if (sync.user) fetch("/api/record", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, ...payload }) }).catch(() => {}); };
   const [pick, setPick] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -81,6 +86,7 @@ export default function Chat() {
     const history = base.slice(-8).map(m => ({ role: m.role, text: m.text }));
     const userMsgId = regenOf ? ([...base].reverse().find(m => m.role === "user")?.id ?? uid()) : uid();
     const sid = regenOf ? (active?.id ?? uid()) : addMsg({ id: userMsgId, role: "user", text: q });
+    if (pendingPre) { const pid = pendingPre; setCheckins(cs => cs.map(c => (c.id === pid ? { ...c, conv: sid } : c))); setPendingPre(null); }
     liveConvo.current = sid; setInput(""); if (ta.current) ta.current.style.height = "auto"; stick.current = true; setFu(null);
     const id = uid(); const ac = new AbortController(); abort.current = ac; let text = "";
     setLive({ id, text: "", status: "Thinking", committed: false });
@@ -125,9 +131,16 @@ export default function Chat() {
   const onCheck = (m: Msg, choice: number) => { const tb = m.reply?.teachback; if (!tb || m.check) return; const correct = choice === tb.q.answer; const ts = new Date().toISOString();
     const out = recordCheck(memory, { topic: tb.topic, topicTitle: TOPICS.find(t => t.id === tb.topic)?.title ?? tb.topic, correct, question: tb.q.q, conv: active?.id ?? null, initial: init, ts });
     setMemory(out.memory); const check = { topic: tb.topic, q: tb.q.q, choice, correct, ts }; patchMsg(m.id, { check }); setChecks(c => [...c, check]);
+    if (correct) { const turn = msgs.filter(x => x.role === "bot" && x.reply).length; setRetention(rs => rs.some(r => r.q === tb.q.q && r.correct == null) ? rs : [...rs, { id: uid(), topic: tb.topic, q: tb.q.q, options: tb.q.options, answer: tb.q.answer, conv: active?.id ?? null, createdTurn: turn, dueTurn: turn + RETENTION_GAP, createdAt: ts }]); }
     setLog(l => l.map(e => (e.id === m.id ? { ...e, checks: (e.checks ?? 0) + 1, checksCorrect: (e.checksCorrect ?? 0) + (correct ? 1 : 0), events: (e.events ?? 0) + out.events.length } : e)));
     record("check", { conversationId: active?.id, messageId: m.id, check, events: out.events, ops: out.ops, memory: out.memory }); setAnnounce(correct ? "Correct." : "Not quite. The next explanation will change approach."); };
   const undo = (eventId: string, msgId?: string) => { setMemory(reverseEvent(memory, eventId, init)); if (msgId) setLog(l => l.map(e => (e.id === msgId ? { ...e, reversals: (e.reversals ?? 0) + 1 } : e))); record("reversal", { conversationId: active?.id, event: eventId }); say("Undone. The next answer uses the previous setting."); };
+  const who: CheckIn["who"] = profile.role === "caregiver" ? "caregiver" : "child";
+  const saveCheckin = (c: CheckIn) => { setCheckins(cs => [...cs, c]); bumpUsage("checkins"); record("checkin", { conversationId: c.conv, messageId: c.msgId, checkin: c }); say("Thanks. That helps us see whether the explanations are working."); };
+  const skip = (key: string) => setSkips(s => [...s.slice(-200), key]);
+  const answerRetention = (id: string, choice: number) => { const ts = new Date().toISOString(); const turn = msgs.filter(x => x.role === "bot" && x.reply).length;
+    setRetention(rs => rs.map(r => { if (r.id !== id) return r; const correct = choice === r.answer; const out = { ...r, askedAt: ts, askedConv: active?.id ?? null, choice, correct, gapTurns: r.conv === active?.id ? turn - r.createdTurn : null as unknown as number, gapMinutes: Math.round((+new Date(ts) - +new Date(r.createdAt)) / 60000) };
+      record("retention", { conversationId: active?.id, item: out }); setAnnounce(correct ? "Correct, you remembered." : "Not quite. That's okay, it's a good one to look at again."); return out; })); };
   const statusOf = (id: string) => memory.events.find(e => e.id === id)?.status;
   const stop = () => abort.current?.abort();
   const regen = (m: Msg) => { const u = [...msgs].reverse().find(x => x.role === "user"); if (u) send(u.text, "REGENERATE", m); };
@@ -148,6 +161,11 @@ export default function Chat() {
   const follow = fu && fu.id === lastBot?.id ? fu.qs : lastTopic ? TOPICS.find(t => t.id === lastTopic)!.questions.slice(0, 3) : [];
   const items = live && !live.committed ? [...msgs, { id: live.id, role: "bot" as const, text: live.text }] : msgs;
   const en = (rep?.lang ?? "en") === "en";
+  const answersSoFar = msgs.filter(m => m.role === "bot" && m.reply);
+  const convId = active?.id ?? null;
+  const needPre = !pendingPre && !skips.includes(`pre:${convId ?? "new"}`) && !checkins.some(c => c.phase === "pre" && (c.conv === convId || (c.conv == null && c.id === pendingPre)));
+  const turnFor = (m: Msg) => { const n = answersSoFar.findIndex(x => x.id === m.id) + 1; return m.id === lastBot?.id && askAfter(n) && !skips.includes(`turn:${m.id}`) && !checkins.some(c => c.msgId === m.id) ? n : 0; };
+  const due = retention.find(r => isDue(r, convId, answersSoFar.length) && !skips.includes(`ret:${r.id}`) && QUIZ[r.topic]);
 
   const composerEl = (<div className="composer"><div className="col760">
     <form className="pill" onSubmit={e => { e.preventDefault(); busy ? stop() : send(input); }}>
@@ -168,6 +186,7 @@ export default function Chat() {
       {sync.configured && <Link href="/account" className="savedpill" title={sync.user ? "Conversations and adaptation history are saved to your account" : "Not signed in: this conversation is kept only in this browser"}>{sync.user ? <><Cloud size={14} />Saved</> : <><CloudOff size={14} />Not saved</>}</Link>}
       <button className={"statuspill " + (health ? (health.ok ? "ok" : "warn") : "")} onClick={checkHealth} title={health ? `${health.model || "model"}: ${health.status}. Click to re-check.` : "Checking…"}><i className="dot" />{health ? (health.ok ? "Model online" : "Offline mode") : "Checking"}</button>
       <select className="langsel" value={lang.code} onChange={e => setProfile({ ...profile, lang: e.target.value })} aria-label="Answer language">{LANGS.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}</select>
+      <button className="hbtn wrap" onClick={() => { setPost(true); setTimeout(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }), 50); }} disabled={!answersSoFar.length || checkins.some(c => c.phase === "post" && c.conv === convId)} title="Finish with a quick check-in" aria-label="Finish with a check-in"><Flag size={18} /></button>
       <button className="hbtn" onClick={exportMd} disabled={!msgs.length} title="Download this conversation" aria-label="Download conversation"><Download size={18} /></button>
       <button className="hbtn" onClick={() => window.print()} disabled={!msgs.length} title="Print or save as PDF for your care team" aria-label="Print"><Printer size={18} /></button>
       <button className={"hbtn" + (drawer ? " on" : "")} onClick={() => setDrawer(d => !d)} title="Research panel" aria-label="Research panel" aria-pressed={drawer}><PanelRight size={18} /></button></div>
@@ -175,6 +194,7 @@ export default function Chat() {
     {items.length === 0 ? <div className="empty"><div className="col760">
       <div className="bigmark" /><h1>What would you like to understand?</h1>
       <p className="lede">Explanations adapted to you, with a clear record of how.</p>
+      {needPre && <CheckInCard phase="pre" measures={PRE_MEASURES} who={who} conv={convId} msgId={null} onDone={c => { saveCheckin(c); if (!c.conv) setPendingPre(c.id); }} onSkip={() => skip(`pre:${convId ?? "new"}`)} />}
       {composerEl}
       <div className="sugg">{SUGGEST.map(([t, I]) => <button key={t} onClick={() => send(t)}><I size={16} />{t}</button>)}</div>
       <p className="hint">Press <kbd>/</kbd> to start typing · <kbd>Esc</kbd> stops an answer · select any word to look it up</p></div></div> : <>
@@ -189,6 +209,8 @@ export default function Chat() {
             {m.reply && m.id !== live?.id && <>
               <AdaptLine events={m.reply.events ?? []} statusOf={statusOf} onUndo={id => undo(id, m.id)} />
               <TeachBack reply={m.reply} done={m.check} onAnswer={c => onCheck(m as Msg, c)} />
+              {turnFor(m as Msg) > 0 && <CheckInCard phase="turn" measures={turnMeasures(turnFor(m as Msg) / 2)} who={who} conv={convId} msgId={m.id} onDone={saveCheckin} onSkip={() => skip(`turn:${m.id}`)} />}
+              {m.id === lastBot?.id && due && <RetentionCard q={due.q} options={due.options} onAnswer={c => answerRetention(due.id, c)} onSkip={() => skip(`ret:${due.id}`)} />}
               <AnswerDiagram reply={m.reply} />
               <CareQuestions reply={m.reply} />
               <Citations reply={m.reply} />
@@ -213,6 +235,7 @@ export default function Chat() {
               </div></>}
             {m.stopped && !m.reply && m.id !== live?.id && m.id === lastBot?.id && <div className="acts last"><button onClick={() => { const u = [...msgs].reverse().find(x => x.role === "user"); if (u) { removeMsg(m.id); send(u.text); } }}><RotateCw size={14} /> Try again</button></div>}
           </div></div>))}
+      {post && <CheckInCard phase="post" measures={MEASURES.map(d => d.id)} who={who} conv={convId} msgId={null} onDone={c => { saveCheckin(c); setPost(false); }} onSkip={() => setPost(false)} />}
       {!busy && follow.length > 0 && <div className="follow">{follow.map(f => <button key={f} onClick={() => send(f)}><CornerDownRight size={15} />{f}</button>)}</div>}
     </div></div>
     {away && <button className="tobottom" onClick={() => { stick.current = true; const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }} aria-label="Jump to latest"><ArrowDown size={17} /></button>}
