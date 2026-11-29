@@ -4,9 +4,9 @@ import { POLICY_VERSION } from "./memory";
 import { KB_VERSION, RETRIEVAL_VERSION } from "./sources";
 import { GUIDELINE_VERSION } from "./guidelines";
 
-export const PROMPT_VERSION = "adaptive-v0.7";
+export const PROMPT_VERSION = "adaptive-v0.8";
 export const VERSIONS = {
-  system: "onconnect-0.7.0",
+  system: "onconnect-0.8.0",
   orchestration: "orchestrator-0.6",
   prompt: PROMPT_VERSION,
   adaptationPolicy: POLICY_VERSION,
@@ -19,9 +19,11 @@ export const VERSIONS = {
   memorySchema: "memory-3",
   measurement: "metrics-2.0",
   guidelines: GUIDELINE_VERSION,
+  privacy: "deidentify-1.0",
+  voice: "voice-1.0",
 } as const;
 export type Versions = typeof VERSIONS;
-export const VERSION_LABEL: Record<keyof Versions, string> = { system: "System", orchestration: "Orchestration", prompt: "System instructions", adaptationPolicy: "Adaptation policy", developmentalPolicy: "Developmental policy", linguisticPolicy: "Linguistic policy", psychologicalPolicy: "Psychological policy", retrieval: "Retrieval configuration", knowledgeBase: "Knowledge base", safetyPolicy: "Safety policy", memorySchema: "Memory schema", measurement: "Measurement definitions" , guidelines: "Communication guidelines" };
+export const VERSION_LABEL: Record<keyof Versions, string> = { system: "System", orchestration: "Orchestration", prompt: "System instructions", adaptationPolicy: "Adaptation policy", developmentalPolicy: "Developmental policy", linguisticPolicy: "Linguistic policy", psychologicalPolicy: "Psychological policy", retrieval: "Retrieval configuration", knowledgeBase: "Knowledge base", safetyPolicy: "Safety policy", memorySchema: "Memory schema", measurement: "Measurement definitions" , guidelines: "Communication guidelines", privacy: "Privacy filter", voice: "Voice" };
 
 export interface Change { id: string; date: string; component: string; prev: string; next: string; by: string; reason: string; expected: string; tests: string; validation: "Untested" | "Unit-tested" | "Evaluated offline" | "Awaiting prospective evaluation"; deployment: "Development" | "Research environment" | "Production prototype"; rollback: string; }
 export const CHANGELOG: Change[] = [

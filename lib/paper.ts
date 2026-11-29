@@ -43,6 +43,7 @@ Each reply passes through a logged pipeline: safety scan, signal detection from 
 **Experiment 1 (ablation).** ${BANK.length} fixed questions (${BANK.filter(b => b.topic).length} grounded in curated topics, ${BANK.filter(b => !b.topic).length} general) were answered under three arms: ${Object.values(CONDLABEL).join("; ")}. Outcomes were absolute Flesch–Kincaid grade error against the band target, share of answers within ±2 grades, word-budget compliance and key-concept coverage (curated topics only).
 **Experiment 2 (memory persistence).** Scripted conversations: ask about a topic; say "I don't understand, can you explain it more simply?"; ask a neutral follow-up. Memory was either carried to the follow-up or wiped; the outcome was the follow-up's grade minus the first answer's grade.
 **Statistics.** Welch's t-test with Cohen's d ${cite("welch47", "cohen88")}, Mann–Whitney U as a rank-based check ${cite("mann47")}, percentile bootstrap intervals ${cite("efron79")}, Holm correction across the three arm comparisons ${cite("holm79")}. Effect sizes are reported alongside p-values ${cite("lakens13")}.
+**Planned human-study measures (Phase 2, requires IRB approval).** Quick-check accuracy after each explanation; delayed retention (a passed question asked again at least five answers later or in the next session); turns to understanding; confusion signals per 10 messages; and single-item self-reported worry, confusion, confidence and understanding before, during and after each session (children 0–4 faces, caregivers 0–10, analyzed on 0–100). The participant is the unit of analysis; within-session change is summarized with bootstrap intervals and compared across cohorts with Welch's t-test and Hedges' g.
 **Reproducibility.** Model(s): ${models.join(", ") || "n/a"}. Prompt versions: adaptive-v0.5, baseline-v1. Run: ${x.stamp ? new Date(x.stamp).toLocaleString() : "n/a"}.${tmpl ? " **Note: this run used the built-in template engine because the language model was unavailable; re-run before reporting.**" : ""}
 
 ## 4. Results
@@ -61,6 +62,8 @@ ${gradeErrs.length ? `Across ${gradeErrs.length} logged answers, mean grade erro
 ${hasS && sw ? `${x.study.length} responses. Proportion correct: adapted ${f(mean(study("adapted")))} vs generic ${f(mean(study("generic")))}; difference ${f(sw.diff)} (95% CI ${f(sw.ci[0])} to ${f(sw.ci[1])}), Welch ${pv(sw.p)}, d = ${f(sw.d)}.` : `${NA("collect comprehension data with ethics approval")} Until then, no claim about comprehension should be made.`}
 
 ## 5. Limitations
+- Self-report check-ins are single items written for this project, modeled on published child face scales but not validated; they show direction of change, not a calibrated level.
+- Delayed retention re-asks the same multiple-choice question, so it measures recognition of that item, not broader understanding.
 - Flesch–Kincaid measures sentence and word length, not understanding, and is English-only.
 - Question bank is small and fixed; answers are not independent across arms and ages, so p-values are indicative. A mixed-effects model with question as a random effect would be more appropriate.
 - Model output varies between runs; one run is not a distribution.

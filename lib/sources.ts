@@ -105,7 +105,7 @@ export const SOURCE_BY_ID = Object.fromEntries(SOURCES.map(s => [s.id, s])) as R
 export const TYPE_LABEL: Record<SourceType, string> = { government: "Government health agency", professional_society: "Professional society", pediatric_hospital: "Pediatric health system", academic_medical: "Academic medical center" };
 const RANK: Record<SourceType, number> = { government: 0, professional_society: 1, academic_medical: 2, pediatric_hospital: 3 };   // spec 21.7 hierarchy, among the source types we hold
 export const RETRIEVAL_VERSION = "retrieval-1.0";
-export const KB_VERSION = "kb-2026.11.27";
+export const KB_VERSION = "kb-2026.11.28";
 
 const SEDATION_TOPICS = ["biopsy", "catheter", "embolization", "ablation"];
 /** Retrieve approved sources for a question: the topic's sources, sedation sources for IR procedures or when sleep or pain is asked about, and coping sources when a feeling was expressed. */
