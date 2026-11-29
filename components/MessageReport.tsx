@@ -6,6 +6,7 @@ import { MEASURES, normValue, SELF_REPORT_NOTE } from "@/lib/quant";
 import { Spark } from "@/components/charts";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useAccount } from "@/lib/account";
 import { ArrowRight, Check, Copy, Download, Info, Minus, Quote, X } from "lucide-react";
 import { CARE_STAGES, type Profile, type Reply } from "@/lib/engine";
 import type { Msg } from "@/lib/store";
@@ -47,7 +48,7 @@ function GradeTrack({ grade, target }: { grade: number; target: number }) {
   return <div className="rp-track" aria-label={`Grade ${grade}, target ${target}`}><span className="band" style={{ left: pct(Math.max(0, target - 2), max), width: pct(4, max) }} /><span className="tgt" style={{ left: pct(target, max) }} /><span className={"dot" + (Math.abs(grade - target) <= 2 ? "" : " off")} style={{ left: pct(grade, max) }} /></div>;
 }
 
-export default function MessageReport({ reply: r, msg, next, profile, question = "" }: { reply: Reply; msg?: Msg; next?: Msg; profile: Profile; question?: string }) {
+export default function MessageReport({ reply: r, msg, next, profile, question = "" }: { reply: Reply; msg?: Msg; next?: Msg; profile: Profile; question?: string }) { const full = useAccount().researcher;
   const t = useMemo(() => messageTurn(question, msg ?? { id: r.id ?? "m", role: "bot", text: r.text, reply: r }, profile), [question, msg, r, profile]);
   const rows = useMemo(() => sentenceRows(r), [r]);
   const [copied, setCopied] = useState(false); const [allSteps, setAllSteps] = useState(false);
@@ -146,6 +147,6 @@ export default function MessageReport({ reply: r, msg, next, profile, question =
       {r.versions ? (Object.keys(VERSION_LABEL) as (keyof Versions)[]).filter(k => r.versions![k]).map(k => <div key={k}><dt>{VERSION_LABEL[k]}</dt><dd><code>{r.versions![k]}</code></dd></div>) : r.promptVersion && <div><dt>Prompt</dt><dd><code>{r.promptVersion}</code></dd></div>}
     </dl></details>
 
-    <div className="rp-actions"><button className="btn alt sm" onClick={copy}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy as Markdown"}</button><button className="btn alt sm" onClick={download}><Download size={14} />JSON</button><Link href="/report" className="btn alt sm">Session report</Link></div>
+    <div className="rp-actions"><button className="btn alt sm" onClick={copy}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy as Markdown"}</button>{full && <><button className="btn alt sm" onClick={download}><Download size={14} />JSON</button><Link href="/report" className="btn alt sm">Session report</Link></>}</div>
   </div>);
 }

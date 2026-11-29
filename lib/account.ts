@@ -45,10 +45,11 @@ export function useAccount() {
   };
 }
 
-/** Research pages and full research reports: the research team, or a signed-out guest who turned on "demonstrate the research prototype". */
+/** The research panel in chat (how each answer was adapted, the message report, memory and algorithm steps): always on for
+ *  the research team; anyone else can turn it on in their profile. Research pages and full reports stay research-team only. */
 export function readGuestResearch() { try { return localStorage.getItem("onc.research") === "1"; } catch { return false; } }
 export function useResearchAccess() {
   const acct = useAccount(); const [guest, setGuest] = useState(false);
   useEffect(() => { setGuest(readGuestResearch()); const h = () => setGuest(readGuestResearch()); addEventListener("storage", h); addEventListener(EV, h); return () => { removeEventListener("storage", h); removeEventListener(EV, h); }; }, []);
-  return acct.researcher || (!acct.signedIn && guest);
+  return acct.researcher || guest;
 }

@@ -9,7 +9,7 @@ import { useAccount } from "@/lib/account";
 import { READ_LABEL } from "@/lib/roles";
 
 export interface Assignment { id: string; patient_id: string; author_id: string; title: string; body: string; topic_id: string | null; words: number; created_at: string; opened_at: string | null; finished_at: string | null; active_seconds: number; scroll_pct: number; status: "new" | "opened" | "skimmed" | "read"; understood: boolean | null }
-export interface CareQ { id: string; patient_id: string; physician_id: string | null; question: string; created_at: string; answer: string | null; answered_by: string | null; answered_at: string | null; seen_at: string | null }
+export interface CareQ { id: string; patient_id: string; physician_id: string | null; question: string; created_at: string; answer: string | null; answered_by: string | null; answered_at: string | null; seen_at: string | null; resolved_at?: string | null }
 
 export function useCareTeam() {
   const acct = useAccount(); const sb = supabase();

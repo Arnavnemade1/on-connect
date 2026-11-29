@@ -59,3 +59,35 @@ export async function persistRecord(sb: SupabaseClient, uid: string, body: Recor
   }
   if (kind === "reversal" && typeof body.event === "string" && ID.test(body.event)) await sb.from("adaptation_events").update({ status: "reversed" }).eq("user_id", uid).eq("id", body.event);
 }
+
+/** Uploads what someone did on this device before (or without) being signed in: chats, quick checks, check-ins and memory
+ *  checks. Runs on sign-in, so a child who used Onconnect as a guest and then made an account (or later connected a
+ *  parent, physician or the study) keeps their whole history in the account, and the people they connect with see it.
+ *  Idempotent: rows that already exist are left as they are. */
+export interface ImportBody {
+  convos?: { id: string; title: string; ts?: string; msgs: { id: string; role: "user" | "bot"; text: string; reply?: Reply; stopped?: boolean }[] }[];
+  checks?: { topic: string; q: string; choice: number; correct: boolean; ts: string; conv?: string | null }[];
+  checkins?: Record<string, unknown>[]; retention?: Record<string, unknown>[];
+}
+export async function persistImport(sb: SupabaseClient, uid: string, b: ImportBody) {
+  const now = new Date().toISOString(); let n = 0;
+  const convos = (b.convos ?? []).filter(c => c && ID.test(c.id) && Array.isArray(c.msgs) && c.msgs.length).slice(0, 25);
+  if (convos.length) {
+    await sb.from("conversations").upsert(convos.map(c => ({ user_id: uid, id: c.id, title: String(c.title || "Conversation").slice(0, 120), created_at: c.ts ?? now, updated_at: c.ts ?? now })), { onConflict: "user_id,id", ignoreDuplicates: true });
+    const base = (c: (typeof convos)[number]) => +new Date(c.ts ?? now) || Date.now();
+    const rows = convos.flatMap(c => c.msgs.filter(m => m && ID.test(m.id) && typeof m.text === "string" && m.text.trim() && !(m.stopped && !m.reply)).slice(0, 400)
+      .map((m, i) => ({ user_id: uid, id: m.id, conversation_id: c.id, role: m.role === "user" ? "user" : "assistant", content: m.text.slice(0, 20000), report: m.reply ? reportOf(m.reply) : null,
+        created_at: m.reply?.ts ?? new Date(base(c) + i * 1000).toISOString() })));
+    for (let i = 0; i < rows.length; i += 200) { const { error } = await sb.from("messages").upsert(rows.slice(i, i + 200), { onConflict: "user_id,id", ignoreDuplicates: true }); if (!error) n += Math.min(200, rows.length - i); }
+  }
+  const checks = (b.checks ?? []).filter(c => c && typeof c.correct === "boolean" && typeof c.ts === "string").slice(0, 2000);
+  if (checks.length) {   // quick checks have no id of their own, so skip ones already saved (same question, same moment)
+    const { data } = await sb.from("comprehension_checks").select("question,ts").eq("user_id", uid).limit(5000);
+    const have = new Set((data ?? []).map(r => `${r.question}|${new Date(r.ts as string).getTime()}`));
+    const add = checks.filter(c => !have.has(`${String(c.q).slice(0, 300)}|${new Date(c.ts).getTime()}`)).map(c => ({ user_id: uid, conversation_id: typeof c.conv === "string" && ID.test(c.conv) ? c.conv : null, message_id: null, topic: String(c.topic ?? "").slice(0, 40), question: String(c.q ?? "").slice(0, 300), choice: Number(c.choice) || 0, correct: c.correct, ts: c.ts }));
+    if (add.length) await sb.from("comprehension_checks").insert(add);
+  }
+  for (const c of (b.checkins ?? []).slice(0, 2000)) await persistRecord(sb, uid, { kind: "checkin", conversationId: (c as { conv?: string }).conv ?? null, checkin: c });
+  for (const r of (b.retention ?? []).filter(r => typeof (r as { correct?: unknown }).correct === "boolean").slice(0, 2000)) await persistRecord(sb, uid, { kind: "retention", conversationId: (r as { askedConv?: string }).askedConv ?? null, item: r });
+  return n;
+}

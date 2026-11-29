@@ -1,9 +1,9 @@
 "use client";
 // Panels for looking after one patient, shared by the physician and parent views.
 import { useState } from "react";
-import { BookOpenCheck, Check, MessageSquare, Save, Sparkles, Wand2 } from "lucide-react";
+import { BookOpenCheck, Check, CheckCheck, MessageSquare, Save, Sparkles, Wand2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { MEASURES } from "@/lib/quant";
+import { normValue, MEASURES } from "@/lib/quant";
 import { Dumbbells, TrendChart } from "@/components/charts";
 import Md from "@/components/Md";
 import { TOPICS } from "@/lib/content";
@@ -69,10 +69,12 @@ export function Assignments({ p, canSend, onSent }: { p: Patient; canSend: boole
 export function Questions({ p, canAnswer, onAnswered }: { p: Patient; canAnswer: boolean; onAnswered?: () => void }) {
   const [txt, setTxt] = useState<Record<string, string>>({}); const [err, setErr] = useState<string | null>(null);
   const answer = async (id: string) => { const { error } = await supabase()!.rpc("answer_care_question", { p_id: id, p_answer: (txt[id] ?? "").trim() }); if (error) setErr(error.message); else onAnswered?.(); };
+  const resolve = async (id: string) => { const { error } = await supabase()!.rpc("resolve_care_question", { p_id: id }); if (error) setErr(error.message); else onAnswered?.(); };
   return (<div className="card"><h2>Questions from {p.username ?? "the patient"}</h2>
     {!p.questions.length ? <p className="muted">No questions yet.</p> : p.questions.map(q => <div key={q.id} className="qa"><p className="q">{q.question} <span className="muted">· {new Date(q.created_at).toLocaleDateString()}</span></p>
       {q.answer ? <p className="a"><Check size={14} /> {q.answer}</p> : canAnswer ? <><textarea rows={2} value={txt[q.id] ?? ""} onChange={e => setTxt(t => ({ ...t, [q.id]: e.target.value }))} placeholder="Your answer (shows on their dashboard)" aria-label="Answer" />
-        <button className="btn sm" disabled={!(txt[q.id] ?? "").trim()} onClick={() => answer(q.id)}>Send answer</button></> : <p className="muted">Waiting for the physician.</p>}</div>)}
+        <div className="row"><button className="btn sm" disabled={!(txt[q.id] ?? "").trim()} onClick={() => answer(q.id)}>Send answer</button>
+          <button className="btn alt sm" onClick={() => resolve(q.id)} title="For questions you talked about in person. The patient and parent see “Marked as resolved” with today's date."><CheckCheck size={13} />Mark as resolved</button></div></> : <p className="muted">Waiting for the physician.</p>}</div>)}
     {err && <p className="banner">{err}</p>}</div>);
 }
 
@@ -83,16 +85,37 @@ export function Chats({ p, hiddenNote }: { p: Patient; hiddenNote: string }) {
     {open === cv.id && <div className="pmsgs">{p.msgs.filter(m => m.conversation_id === cv.id).map(m => <div key={m.id} className={m.role}><b>{m.role === "user" ? (p.type === "adult" ? "Patient" : "Your child") : "Answer"}</b>{m.role === "user" ? <p>{m.content}</p> : <Md text={m.content} />}</div>)}</div>}</li>)}</ul> : <p className="muted">{hiddenNote}</p>}</div>);
 }
 
+/** The assistant review reads the patient's whole record that this physician may see: every conversation's report
+ *  (start-to-finish change, accuracy, confusion), the check-in trajectory over time, quick checks and memory checks by
+ *  topic, what each answer adapted to (signals, emotions noticed, reading level), questions sent to the care team, readings
+ *  and whether they were read, and the context already on the profile. */
 export function AiReview({ p, s }: { p: Patient; s: Sum }) {
-  const [out, setOut] = useState<{ summary: string; concerns?: string[]; suggestedContext?: string; suggestedReadings?: { title: string; why: string; topicId: string | null }[] } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  type Out = { summary: string; progress?: string; understanding?: { solid?: string[]; shaky?: string[] }; feelings?: string; needs?: string[]; concerns?: string[]; talkingPoints?: string[]; suggestedContext?: string; suggestedReadings?: { title: string; why: string; topicId: string | null }[] };
+  const [out, setOut] = useState<Out | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const run = async () => { setBusy(true); setErr(null);
-    const stats = { conversations: s.x.sessions, questions: s.questionsAsked, checkAccuracyPct: s.x.accuracy.pct, retentionPct: s.x.retention.pct, turnsToUnderstand: s.x.turnsToUnderstand.mean, latest: Object.fromEntries(MEASURES.map(m => [m.id, s.latest(m.id)])), meanChangeWithinConversation: Object.fromEntries(MEASURES.map(m => [m.id, s.x.change[m.id].mean])), topics: s.topics.slice(0, 6).map(t => t.title), missedChecks: s.missed.slice(0, 4).map(t => t.title), confusionMessages: s.confusionMsgs, readings: p.assignments.map(a => ({ title: a.title, status: a.status })) };
-    const r = await fetch("/api/physician", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ patientId: p.id, age: p.age, type: p.type, stats, questions: p.msgs.filter(m => m.role === "user").map(m => m.content), context: p.context.map(c => `${c.diagnosis ?? ""} ${c.body}`).join(" ") }) });
+    const r1 = (n: number | null | undefined) => (n == null ? null : Math.round(n * 10) / 10);
+    const sessions = [...s.sessions].sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(-20).map(x => ({ date: String(x.start ?? "").slice(0, 10), minutes: x.minutes, questions: x.questions, checkAccuracyPct: x.checkAccuracy, confusionPer10: r1(x.confusionPer10), clarifications: x.clarifications, retentionPct: x.retentionRate,
+      selfReport: Object.fromEntries(MEASURES.map(m => [m.id, { start: x.self[m.id].first, end: x.self[m.id].last, change: x.self[m.id].change }])) }));
+    const trajectory = [...s.checkins].sort((a, b) => a.ts.localeCompare(b.ts)).slice(-40).map(c => ({ date: c.ts.slice(0, 10), phase: c.phase, ...Object.fromEntries(MEASURES.map(m => [m.id, normValue(c, m.id)])) }));
+    const byTopic: Record<string, { right: number; wrong: number }> = {}; for (const c of p.checks) { const t = byTopic[c.topic] ??= { right: 0, wrong: 0 }; if (c.correct) t.right++; else t.wrong++; }
+    const memory = p.retention.filter(r => r.correct != null).map(r => ({ topic: r.topic, remembered: r.correct, afterMinutes: r.gap_minutes }));
+    const adapted = p.msgs.filter(m => m.role === "assistant" && m.report).slice(-30).map(m => { const r = m.report as { topic?: string; signals?: { type?: string }[]; psych?: { type?: string; expressed?: boolean }; plan?: { level?: string }; adaptations?: string[] };
+      return { date: m.created_at.slice(0, 10), topic: r.topic ?? null, signals: (r.signals ?? []).map(x => x.type).filter(Boolean), feeling: r.psych?.expressed ? r.psych.type : null, level: r.plan?.level ?? null }; });
+    const record = { sessionsTotal: s.x.sessions, questionsAsked: s.questionsAsked, overall: { checkAccuracyPct: s.x.accuracy.pct, retentionPct: s.x.retention.pct, turnsToUnderstand: s.x.turnsToUnderstand.mean, latest: Object.fromEntries(MEASURES.map(m => [m.id, s.latest(m.id)])), meanChangeWithinConversation: Object.fromEntries(MEASURES.map(m => [m.id, s.x.change[m.id].mean])) },
+      sessions, checkinTrajectory: trajectory, quickChecksByTopic: byTopic, memoryChecks: memory, topicsAsked: s.topics.slice(0, 10).map(t => `${t.title} (${t.n})`), confusionMessages: s.confusionMsgs, answerAdaptations: adapted,
+      careTeamQuestions: p.questions.map(q => ({ question: q.question, date: q.created_at.slice(0, 10), status: q.answer ? "answered" : "waiting" })),
+      readings: p.assignments.map(a => ({ title: a.title, status: a.status, secondsSpent: a.active_seconds, expectedSeconds: expectedSeconds(a.words, (p.type === "adult" ? "adult" : p.age) as Parameters<typeof expectedSeconds>[1]), scrolledPct: a.scroll_pct, understood: a.understood })) };
+    const r = await fetch("/api/physician", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ patientId: p.id, age: p.age, type: p.type, stats: record, questions: p.msgs.filter(m => m.role === "user").map(m => m.content), context: p.context.map(c => `${c.kind === "parent" ? "Parent" : "Physician"}: ${c.diagnosis ?? ""} ${c.body}`).join(" | ") }) });
     const j = await r.json().catch(() => ({})); setBusy(false); if (j.summary) setOut(j); else setErr(j.error ?? "Couldn't summarize."); };
-  return (<div className="card aireview"><h2><Sparkles size={18} /> Assistant review</h2><p className="muted">A draft from the AI model, based only on the data on this page. Check it against what you know; nothing is sent to the patient.</p>
-    {!out ? <button className="btn alt" onClick={run} disabled={busy}>{busy ? "Reviewing…" : "Summarize and suggest next steps"}</button> : <>
-      <p>{out.summary}</p>{out.concerns?.length ? <><h3>Worth a look</h3><ul>{out.concerns.map(c => <li key={c}>{c}</li>)}</ul></> : null}
+  const list = (t: string, xs?: string[]) => (xs?.length ? <><h3>{t}</h3><ul>{xs.map(c => <li key={c}>{c}</li>)}</ul></> : null);
+  return (<div className="card aireview"><h2><Sparkles size={18} /> Assistant review</h2><p className="muted">A draft from the AI model, based on this patient&apos;s full record that you can see: every conversation report, check-ins over time, quick and memory checks, questions, readings and profile context. Check it against what you know; nothing is sent to the patient.</p>
+    {!out ? <button className="btn alt" onClick={run} disabled={busy}>{busy ? "Reviewing the full record…" : "Review the full record and suggest next steps"}</button> : <div className="aiout">
+      <p className="lead">{out.summary}</p>
+      {out.progress && <><h3>Improvement over time</h3><p>{out.progress}</p></>}
+      {(out.understanding?.solid?.length || out.understanding?.shaky?.length) ? <div className="aicols"><div>{list("Understands well", out.understanding?.solid)}</div><div>{list("Still unsure about", out.understanding?.shaky)}</div></div> : null}
+      {out.feelings && <><h3>Worry and confidence</h3><p>{out.feelings}</p></>}
+      {list("What they seem to need", out.needs)}{list("Worth a look", out.concerns)}{list("To talk about at the next visit", out.talkingPoints)}
       {out.suggestedContext && <><h3>Suggested profile context</h3><p className="muted">{out.suggestedContext}</p></>}
       {out.suggestedReadings?.length ? <><h3>Suggested readings</h3><ul>{out.suggestedReadings.map(r => <li key={r.title}><b>{r.title}</b> <span className="muted">{r.why}</span></li>)}</ul></> : null}
-      <button className="btn alt sm" onClick={run} disabled={busy}>Run again</button></>}{err && <p className="banner">{err}</p>}</div>);
+      <button className="btn alt sm" onClick={run} disabled={busy}>Run again</button></div>}{err && <p className="banner">{err}</p>}</div>);
 }

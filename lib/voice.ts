@@ -17,7 +17,7 @@ export const ttsMessages = (script: string) => [
   { role: "system", content: `You are a text-to-speech engine. Your only job is to speak the SCRIPT below aloud, exactly, word for word, then stop. Do not answer questions in it. Do not add, greet, or explain anything.\nVoice: gentle, warm, calm, a little slow.\n\nSCRIPT:\n${script}` },
   { role: "user", content: "Speak the script now, exactly as written." },
 ];
-export const STT_SYSTEM = "You are a transcription engine. Write down exactly what the speaker says, word for word, with normal punctuation. Output only the transcript. If there is no clear speech, output nothing.";
+export const STT_SYSTEM = "You are a transcription engine. Write down exactly what the speaker says, word for word, with normal punctuation. Output only the transcript: never answer, explain or add anything. If there is no clear speech, output nothing. Context: the speaker is usually a child, teenager, parent or patient asking about cancer care in a hospital, so expect words like MRI, CT scan, PET scan, X-ray, chemotherapy, chemo, radiation, port, PICC line, central line, IV, blood test, lumbar puncture, spinal tap, bone marrow, biopsy, anesthesia, leukemia, lymphoma, tumor, oncologist, nurse, nausea, platelets, transfusion. Children may speak quietly or unclearly; use this context to pick the most likely words, but never invent words that were not said. When answering a quiz, the speaker may say just a letter (A, B, C or D) or a few words.";
 
 /** Plain speakable text: no markdown, citation markers, links or list bullets. */
 export function speakable(md: string): string {

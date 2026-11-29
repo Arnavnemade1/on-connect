@@ -23,6 +23,20 @@ function switchUser(id: string): boolean {
 const readMeta = (): Meta => { try { return JSON.parse(localStorage.getItem(META) || "{}"); } catch { return {}; } };
 const readLocal = (): Record<string, unknown> => { const o: Record<string, unknown> = {}; for (const k of SYNC_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = JSON.parse(v); } catch {} } return o; };
 
+/** Uploads chats, checks and check-ins made on this device before signing in (or while offline) into the account, in
+ *  small batches, so they become part of the person's record that linked parents, physicians and the study can see. */
+async function importLocal() {
+  const get = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : d; } catch { return d; } };
+  const convos = get<{ id: string; msgs: unknown[] }[]>("onc.convos", []).filter(c => c?.msgs?.length);
+  // Only when something new exists locally since the last upload from this device.
+  const uid = (() => { try { return localStorage.getItem(LASTUSER) ?? ""; } catch { return ""; } })(); const fk = `onc.imported.${uid}`;
+  const print = `${convos.reduce((a, c) => a + c.msgs.length, 0)}:${get<unknown[]>("onc.checks", []).length}:${get<unknown[]>("onc.checkins", []).length}:${get<unknown[]>("onc.retention", []).length}`;
+  try { if (localStorage.getItem(fk) === print) return; } catch { /* storage blocked */ }
+  const post = (body: Record<string, unknown>) => fetch("/api/record", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "import", ...body }) }).then(r => r.ok).catch(() => false);
+  for (let i = 0; i < convos.length; i += 10) if (!(await post({ convos: convos.slice(i, i + 10) }))) return;
+  if (await post({ checks: get("onc.checks", []), checkins: get("onc.checkins", []), retention: get("onc.retention", []) })) { try { localStorage.setItem(fk, print); } catch { /* storage blocked */ } }
+}
+
 /** Local-first sync. The app always works from localStorage; when signed in, changes are mirrored to Supabase `user_state` and pulled on sign-in. */
 export function SyncProvider({ children }: { children: React.ReactNode }) {
   const configured = supabaseConfigured();
@@ -59,8 +73,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   // session
   useEffect(() => {
     const sb = supabase(); if (!sb) return; try { setLast(localStorage.getItem(LAST)); } catch {}
-    sb.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); uid.current = data.session?.user.id ?? null; setStatus(data.session ? "idle" : "signed-out"); setReady(true); if (data.session) { if (switchUser(data.session.user.id)) { location.reload(); return; } void syncNow(); } });
-    const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { uid.current = s?.user.id ?? null; setUser(s?.user ?? null); setStatus(s ? "idle" : "signed-out"); if (ev === "SIGNED_IN" && s) { if (switchUser(s.user.id)) { location.reload(); return; } void syncNow(); } });
+    sb.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); uid.current = data.session?.user.id ?? null; setStatus(data.session ? "idle" : "signed-out"); setReady(true); if (data.session) { if (switchUser(data.session.user.id)) { location.reload(); return; } void syncNow().then(importLocal); } });
+    const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { uid.current = s?.user.id ?? null; setUser(s?.user ?? null); setStatus(s ? "idle" : "signed-out"); if (ev === "SIGNED_IN" && s) { if (switchUser(s.user.id)) { location.reload(); return; } void syncNow().then(importLocal); } });
     return () => sub.subscription.unsubscribe();
   }, [syncNow]);
 

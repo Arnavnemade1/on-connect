@@ -2,6 +2,7 @@
 // Every unanswered question from the physician's patients, oldest first.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { CheckCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { formatId } from "@/lib/roles";
@@ -14,10 +15,12 @@ export default function PhysicianQuestions() {
     setQs(rows.map(r => ({ ...r, who: ((p ?? []) as { user_id: string; username: string | null; public_id: string | null; age_band: string | null; account_type: string }[]).find(x => x.user_id === r.patient_id) }))); }, []);
   useEffect(() => { if (acct.physician) load(); }, [acct.physician, load]);
   if (!acct.physician) return <p>Approved physician accounts only.</p>;
+  const resolve = async (id: string) => { const { error } = await supabase()!.rpc("resolve_care_question", { p_id: id }); if (error) setErr(error.message); else load(); };
   const answer = async (id: string) => { const { error } = await supabase()!.rpc("answer_care_question", { p_id: id, p_answer: (txt[id] ?? "").trim() }); if (error) setErr(error.message); else load(); };
   return (<><div className="eyebrow">Physician</div><h1>Patient questions</h1><p className="muted">Answers appear on the patient&apos;s dashboard. Keep the reading level in mind: the age is shown next to each question.</p>
     {qs === null ? <p className="muted">Loading…</p> : !qs.length ? <p className="muted">All caught up.</p> : qs.map(q => <div key={q.id} className="card qa">
       <div className="muted"><Link href={`/physician/${q.patient_id}`}>{q.who?.username ?? "patient"}</Link> · ID {formatId(q.who?.public_id)} · {q.who?.account_type === "adult" ? "adult" : `ages ${q.who?.age_band ?? "?"}`} · {new Date(q.created_at).toLocaleString()}</div>
       <p className="q">{q.question}</p><textarea rows={3} value={txt[q.id] ?? ""} onChange={e => setTxt(t => ({ ...t, [q.id]: e.target.value }))} aria-label="Answer" placeholder="Your answer" />
-      <button className="btn sm" disabled={!(txt[q.id] ?? "").trim()} onClick={() => answer(q.id)}>Send answer</button></div>)}{err && <p className="banner">{err}</p>}</>);
+      <div className="row"><button className="btn sm" disabled={!(txt[q.id] ?? "").trim()} onClick={() => answer(q.id)}>Send answer</button>
+        <button className="btn alt sm" onClick={() => resolve(q.id)} title="For questions you talked about in person. The patient and parent see “Marked as resolved” with today's date."><CheckCheck size={13} />Mark as resolved</button></div></div>)}{err && <p className="banner">{err}</p>}</>);
 }

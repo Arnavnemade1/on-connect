@@ -785,3 +785,25 @@ hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 @media(max-width:640px){.parts{grid-template-columns:1fr}}
 .simnote{margin:-4px 0 12px}.secemoji{font-size:1.3em}.bigfig .pdiag,.bigfig svg{max-width:100%}
 [data-young] .bigfig{transform-origin:top center}
+
+/* v0.9.1: the footer line under the chat box stays small at every age */
+.composer .fine,.empty .hint{font-size:.6875rem;line-height:1.45;opacity:.9}
+html[data-young] .composer .fine,html[data-young] .empty .hint{font-size:.6875rem}
+.heldpre{display:flex;flex-direction:column;gap:14px;margin-top:18px;text-align:left}.heldpre .umsg{align-self:flex-end}
+.photooffer{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}.photooffer .muted{font-size:var(--t1)}
+.langmini{width:auto;max-width:118px;padding:4px 6px;font-size:var(--t1);border-radius:8px;height:30px}
+.aiout .lead{font-size:var(--t3);line-height:1.55}.aiout h3{margin-top:18px}.aicols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px}
+.ptstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:6px 0 20px}.ptstats>div{background:var(--card,var(--bg2));border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ptstats span{font-size:var(--t1);color:var(--muted);display:flex;align-items:center;gap:4px}.ptstats b{font-size:var(--t4);line-height:1.2}.ptstats b.small{font-size:var(--t2);overflow-wrap:anywhere}
+.heldpre .umsg>div{max-width:min(520px,85%)}
+/* account card: ID, role and what this account is for */
+.acctcard{display:flex;flex-direction:column;gap:16px;border-top:4px solid var(--c-mint)}
+.acctmain{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-start}
+.acctcopy{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:280px;text-align:right}.acctcopy p{margin:0;font-size:var(--t1)}
+.acctwho{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.rolebadge{font-size:var(--t1);font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--ink)}
+.rolebadge.r-physician{background:color-mix(in srgb,var(--c-sky) 18%,transparent)}.rolebadge.r-researcher,.rolebadge.r-admin{background:color-mix(in srgb,var(--c-violet) 18%,transparent)}
+.rolebadge.r-parent{background:color-mix(in srgb,var(--c-sun) 22%,transparent)}.rolebadge.r-child,.rolebadge.r-adult{background:color-mix(in srgb,var(--c-mint) 20%,transparent)}
+.acctinfo{border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:1fr auto;gap:12px 24px;align-items:start}
+.acctinfo ul{margin:0;padding-left:18px;color:var(--muted);font-size:var(--t2);line-height:1.6}.acctlinks{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:340px}
+@media(max-width:640px){.acctcopy{align-items:flex-start;text-align:left}.acctinfo{grid-template-columns:1fr}.acctlinks{justify-content:flex-start}}

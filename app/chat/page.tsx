@@ -96,6 +96,10 @@ export default function Chat() {
   // Context the patient's physician or parent added to their profile goes with each question (the patient can read it, not edit it).
   useEffect(() => { const sb = supabase(); if (!sb || !sync.user || !patient) { setCare([]); return; } sb.from("patient_context").select("kind,diagnosis,body").eq("patient_id", sync.user.id).then(({ data }) => setCare((data ?? []) as CareContext[])); }, [sync.user, patient]);
   useEffect(() => { setFinish(false); }, [activeId]);
+  // Voice mode has no typing animation to signal "answer finished", so release the answer as soon as it is saved;
+  // otherwise the page would stay busy and voice mode would wait forever instead of speaking.
+  useEffect(() => { if (voiceMode && live?.committed) setLive(null); }, [voiceMode, live?.committed]);
+  const [held, setHeld] = useState<string | null>(null);   // first question, waiting for the quick "before we start" check-in
   const addFiles = async (list: FileList | null) => { if (!list) return; for (const f of Array.from(list).slice(0, 4 - files.length)) { const r = await readUpload(f); if (typeof r === "string") say(r); else setFiles(fs => [...fs, r].slice(0, 4)); } if (fileRef.current) fileRef.current.value = ""; };
   const dict = useDictation(onDictated, lang.code);
 
@@ -110,8 +114,11 @@ export default function Chat() {
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, [busy]);
 
-  async function send(raw: string, clar: string | null = null, regenOf: Msg | null = null, viaVoice = false) {
+  async function send(raw: string, clar: string | null = null, regenOf: Msg | null = null, viaVoice = false, pre: string | null = null) {
     if (!raw.trim() || busy) return;
+    // The "before we start" check-in appears after someone sends their first question (not on the empty start screen),
+    // then the question goes as soon as it is answered or closed. Voice mode skips it to stay simple.
+    if (pre == null && !regenOf && !clar && !viaVoice && !voiceMode && msgs.length === 0 && needPre) { setHeld(raw.trim()); setInput(""); return; }
     const attach = regenOf ? [] : files; if (!regenOf) setFiles([]);
     // Names, contact details, record numbers and full dates never leave this device or get saved.
     const di = deidentify(raw); const q = di.text; if (di.total) say(`For your privacy we removed ${redactionSummary(di.redactions)} before sending.`);
@@ -121,7 +128,8 @@ export default function Chat() {
     const history = base.slice(-8).map(m => ({ role: m.role, text: m.text }));
     const userMsgId = regenOf ? ([...base].reverse().find(m => m.role === "user")?.id ?? uid()) : uid();
     const sid = regenOf ? (active?.id ?? uid()) : addMsg({ id: userMsgId, role: "user", text: attach.length ? `${q}\n\n📎 ${attach.map(f => f.name).join(", ")}` : q });
-    if (pendingPre) { const pid = pendingPre; setCheckins(cs => cs.map(c => (c.id === pid ? { ...c, conv: sid } : c))); setPendingPre(null); }
+    const preId = pre && pre !== "skip" ? pre : pendingPre;
+    if (preId) { const pid = preId; setCheckins(cs => cs.map(c => (c.id === pid ? { ...c, conv: sid } : c))); setPendingPre(null); }
     liveConvo.current = sid; setInput(""); if (ta.current) ta.current.style.height = "auto"; stick.current = true; setFu(null);
     const id = uid(); const ac = new AbortController(); abort.current = ac; let text = "";
     setLive({ id, text: "", status: "Thinking", committed: false });
@@ -235,7 +243,7 @@ export default function Chat() {
       <span className="grow" />
       {sync.configured && <Link href="/account" className="savedpill" title={sync.user ? "Conversations and adaptation history are saved to your account" : "Not signed in: this conversation is kept only in this browser"}>{sync.user ? <><Cloud size={14} />Saved</> : <><CloudOff size={14} />Not saved</>}</Link>}
       <button className={"statuspill " + (health ? (health.ok ? "ok" : "warn") : "")} onClick={checkHealth} title={health ? `${health.model || "model"}: ${health.status}. Click to re-check.` : "Checking…"}><i className="dot" />{health ? (health.ok ? "Model online" : "Offline mode") : "Checking"}</button>
-      <select className="langsel" value={lang.code} onChange={e => setProfile({ ...profile, lang: e.target.value })} aria-label="Answer language">{LANGS.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}</select>
+      <select className="langsel" translate="no" title="Language for the app and answers" value={lang.code} onChange={e => setProfile({ ...profile, lang: e.target.value })} aria-label="Language">{LANGS.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}</select>
       <button className={"hbtn vtoggle" + (voiceMode ? " on" : "")} onClick={() => setVoiceMode(v => !v)} aria-pressed={voiceMode} title={voiceMode ? "Switch to chat" : "Voice mode: just talk"}><AudioLines size={18} /><span>Voice</span></button>
       <button className="hbtn" onClick={exportMd} disabled={!msgs.length} title="Download this conversation" aria-label="Download conversation"><Download size={18} /></button>
       <button className="hbtn" onClick={() => window.print()} disabled={!msgs.length} title="Print or save as PDF for your care team" aria-label="Print"><Printer size={18} /></button>
@@ -248,10 +256,11 @@ export default function Chat() {
       <div className="bigmark" /><h1>{young ? "Hi! What do you want to know?" : aud === "parent" ? "Ask about your child's care" : aud === "physician" ? "Find and summarize information" : "What would you like to understand?"}</h1>
       <p className="lede">{young ? "You can talk to me or type." : aud === "physician" ? "Answers drawn from the approved content and verified sources, with citations." : aud === "parent" ? "Clear, sourced information for parents and caregivers." : "Explanations adapted to you, with a clear record of how."}</p>
       {young && <button className="talkbig" onClick={() => setVoiceMode(true)}><Mic size={40} /><span>Tap to talk</span></button>}
-      {needPre && <CheckInCard phase="pre" measures={PRE_MEASURES} who={who} conv={convId} msgId={null} onDone={c => { saveCheckin(c); if (!c.conv) setPendingPre(c.id); }} onSkip={() => skip(`pre:${convId ?? "new"}`)} />}
+      {held ? <div className="heldpre"><div className="umsg"><div>{held}</div></div>
+        <CheckInCard phase="pre" measures={PRE_MEASURES} who={who} conv={convId} msgId={null} onDone={c => { saveCheckin(c); const q = held; setHeld(null); send(q, null, null, false, c.id); }} onSkip={() => { const q = held; setHeld(null); send(q, null, null, false, "skip"); }} /></div> : <>
       {composerEl}
-      <div className="sugg">{SUGGEST[young ? "young" : aud === "adult" || aud === "parent" || aud === "physician" ? aud : "child"].map(([t, I]) => <button key={t} onClick={() => send(t)}><I size={16} />{t}</button>)}</div>
-      {!young && <p className="hint">{highlightHint(aud)} · Press <kbd>/</kbd> to type · <kbd>Esc</kbd> stops an answer</p>}</div></div> : <>
+      <div className="sugg">{SUGGEST[young ? "young" : aud === "adult" || aud === "parent" || aud === "physician" ? aud : "child"].map(([t, I]) => <button key={t} onClick={() => send(t)}><I size={16} />{t}</button>)}</div></>}
+      {!young && !held && <p className="hint">{highlightHint(aud)} · Press <kbd>/</kbd> to type · <kbd>Esc</kbd> stops an answer</p>}</div></div> : <>
     <div className="scroll" ref={scroller} onMouseUp={onSel} onScroll={() => { const el = scroller.current!; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; setAway(a => { const v = !stick.current; return v === a ? a : v; }); }}><div className="col760">
       {items.map(m => m.role === "user" ? <div key={m.id} className="umsg"><div>{m.text}</div></div> : (
         <div key={m.id} className={"bmsg" + (m.id === sel && drawer ? " sel" : "")}>

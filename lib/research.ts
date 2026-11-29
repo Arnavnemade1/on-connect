@@ -20,3 +20,13 @@ export const ratingRow = (r: Rating) => ({ row_id: r.id, topic: clip(r.topic), d
 export const shareAnswer = (e: LogEvent) => send("research_answers", answerRow(e));
 export const shareStudy = (r: StudyRow) => send("study_responses", studyRow(r));
 export const shareRating = (r: Rating) => send("clinician_ratings", ratingRow(r));
+
+/** On joining the study, earlier answers on this device are shared too (same structured fields, never chat text), so the
+ *  study sees the person's whole history, not just what happens after they join. Duplicates are ignored. */
+export async function shareHistory() {
+  if (!sharingOn()) return 0; const sb = supabase(); if (!sb) return 0; const { data } = await sb.auth.getSession(); if (!data.session) return 0;
+  let log: LogEvent[] = []; try { log = JSON.parse(localStorage.getItem("onc.log") ?? "[]"); } catch { /* unreadable */ }
+  const rows = log.filter(e => e?.id).map(answerRow); let n = 0;
+  for (let i = 0; i < rows.length; i += 200) { const { error } = await sb.from("research_answers").upsert(rows.slice(i, i + 200), { onConflict: "user_id,row_id", ignoreDuplicates: true }); if (!error) n += Math.min(200, rows.length - i); }
+  return n;
+}

@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Activity, Bone, BookOpen, Bookmark, Calculator, ChartLine, ChevronDown, ChevronsLeft, Cloud, History, Award, Grid3x3, Layers, ChevronsRight, CircleHelp, ClipboardCheck, FileText, FlaskConical, GitCompare, HeartPulse, LayoutDashboard, Library, Lock, Menu, MessageSquarePlus, Microscope, Palette, PenLine, Plus, ScrollText, Search, ShieldCheck, Stethoscope, Check, UserRound, Users, X, Sigma, type LucideIcon } from "lucide-react";
 import { useChat } from "@/lib/chat";
-import { readGuestResearch, useAccount } from "@/lib/account";
+import { useAccount } from "@/lib/account";
+import { LANGS } from "@/lib/langs";
 import { useProfile } from "@/lib/store";
 import { formatId, type Mode } from "@/lib/roles";
 import { THEMES, readTheme, resolveTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
@@ -23,19 +24,19 @@ const NAV: Record<Mode | "guest", Group[]> = {
   physician: [["Patients", [["/physician", "My patients", Users], ["/physician/questions", "Patient questions", CircleHelp]]], LEARN, ["Evidence", [["/guidelines", "Guideline matrix", Grid3x3], ["/literature", "Evidence", Library], ["/clinician", "Content review", ClipboardCheck]]], ["More", [ACCOUNT, PRIVACY]]],
   researcher: [RESEARCH, LEARN, ["More", [ACCOUNT, PRIVACY]]],
   admin: [RESEARCH, ["Admin", [["/admin/approvals", "Approve accounts", ShieldCheck]]], LEARN, ["More", [ACCOUNT, PRIVACY]]],
-  guest: [["Me", [["/dashboard", "Dashboard", LayoutDashboard], ["/questions", "My questions", CircleHelp], ["/feelings", "My feelings", HeartPulse], ["/setup", "My profile", UserRound]]], LEARN, ["Family", [["/parent", "Parent page", Users], ["/family", "Family & school", Users]]], RESEARCH, ["More", [["/library", "Saved", Bookmark], ["/history", "Chat history", History], ACCOUNT, PRIVACY]]],
+  guest: [["Me", [["/dashboard", "Dashboard", LayoutDashboard], ["/questions", "My questions", CircleHelp], ["/feelings", "My feelings", HeartPulse], ["/setup", "My profile", UserRound]]], LEARN, ["Family", [["/parent", "Parent page", Users], ["/family", "Family & school", Users]]], ["More", [["/library", "Saved", Bookmark], ["/history", "Chat history", History], ACCOUNT, PRIVACY]]],
 };
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(); const router = useRouter(); const { convos, activeId, select, newChat, remove } = useChat();
   const [theme, setTheme] = useState<ThemeChoice>("system"); const [tmenu, setTmenu] = useState(false); const [size, setSize] = useState(100); const [rail, setRail] = useState(false);
   const [shut, setShut] = useState<Record<string, boolean>>({}); const [pal, setPal] = useState(false); const [q, setQ] = useState(""); const [side, setSide] = useState(false); const [find, setFind] = useState("");
-  const isChat = path === "/chat"; const acct = useAccount(); const [profile, setProfile] = useProfile(); const [showResearch, setShowResearch] = useState(true);
-  useEffect(() => { setShowResearch(readGuestResearch()); }, [path]);
+  const isChat = path === "/chat"; const acct = useAccount(); const [profile, setProfile] = useProfile();
   // Signed in: the interface for the account type. Guests trying the prototype see everything unless they hide research tools.
   const navKey: Mode | "guest" = acct.signedIn ? acct.mode : "guest";
-  const locked = RESEARCH_PATHS.some(h => path === h || path.startsWith(h + "/")) && !(acct.researcher || (!acct.signedIn && showResearch)) && (acct.loaded || !acct.signedIn);
-  const groups = NAV[navKey].filter(([g]) => g !== "Research" || navKey !== "guest" || showResearch);
+  // Research pages are for research team accounts only. The "show research panel" setting only adds the panel in chat.
+  const locked = RESEARCH_PATHS.some(h => path === h || path.startsWith(h + "/")) && !acct.researcher && (acct.loaded || !acct.signedIn);
+  const groups = NAV[navKey];
   const young = (acct.mode === "child" || !acct.signedIn) && (profile.age === "3-5" || profile.age === "6-8");
   useEffect(() => { const el = document.documentElement; el.dataset.mode = acct.mode; el.dataset.age = acct.mode === "child" ? profile.age : acct.mode; if (young) el.dataset.young = "1"; else delete el.dataset.young; }, [acct.mode, profile.age, young]);
   // Keep the local profile's role in step with the account, so chat and pages adapt to who is signed in.
@@ -88,6 +89,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className={"tsw " + t.id} aria-hidden /><span><b>{t.label}</b><em>{t.hint}</em></span>{theme === t.id && <Check size={14} />}</button>)}</div>}</div>
         <button className="ib lbl" onClick={() => setSize(s => Math.max(85, s - 10))} aria-label="Smaller text">A−</button>
         <button className="ib lbl" onClick={() => setSize(s => Math.min(135, s + 10))} aria-label="Larger text">A+</button>
+        <select className="langmini lbl" translate="no" value={profile.lang ?? "en"} onChange={e => setProfile(p => ({ ...p, lang: e.target.value }))} aria-label="Language" title="Language for the app and answers">{LANGS.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}</select>
         <span className="lbl grow" />{acct.publicId ? <Link href="/account" className="idchip lbl" title="Your ID. Share it with your parent or care team to connect.">ID {formatId(acct.publicId)}</Link> : <span className="tag lbl" title="Not a medical device. Draft content.">prototype</span>}
       </div>
     </aside>

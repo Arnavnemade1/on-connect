@@ -9,11 +9,12 @@ export const ACCOUNT_TYPES: { id: AccountType; label: string; who: string; needs
   { id: "child", label: "Patient (under 18)", who: "A child or teen learning about their care" },
   { id: "adult", label: "Adult patient", who: "18 or older, learning about your own care" },
   { id: "parent", label: "Parent or caregiver", who: "Follow your child's progress and ask your own questions" },
-  { id: "physician", label: "Physician or care team", who: "See linked patients, answer questions, add context", needsApproval: true },
+  { id: "physician", label: "Physician or care team", who: "See linked patients (once they accept), answer questions, add context" },
   { id: "researcher", label: "Research team", who: "Study results across consenting participants", needsApproval: true },
 ];
 
-/** The mode for a signed-in person. A pending physician or researcher keeps a limited view until an admin approves it. */
+/** The mode for a signed-in person. A research team account keeps a limited view until an admin approves it. Physicians
+ *  start straight away; each patient (or their parent) still approves the link before anything is shared. */
 export function modeFor(appRole: string, accountType: AccountType | null, localRole?: string): Mode {
   if (appRole === "admin") return "admin";
   if (appRole === "researcher") return "researcher";

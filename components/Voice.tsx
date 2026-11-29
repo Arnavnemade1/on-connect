@@ -55,11 +55,17 @@ export function useReadAloud() {
   return { speak, stop, speaking, part, engineUsed };
 }
 
-/** Records mono audio, downsampled to 16 kHz, and returns it as WAV. */
+/** Records mono audio and returns 16 kHz WAV. Averages each block of samples when downsampling (a simple low-pass, so
+ *  high frequencies don't fold back as noise), trims silence at both ends and evens out the volume for quiet voices. */
 function toWav16k(chunksIn: Float32Array[], rate: number): Uint8Array {
   const len = chunksIn.reduce((a, c) => a + c.length, 0); const all = new Float32Array(len); let o = 0; for (const c of chunksIn) { all.set(c, o); o += c.length; }
-  const ratio = rate / 16000; const n = Math.floor(len / ratio); const pcm = new DataView(new ArrayBuffer(n * 2));
-  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, all[Math.floor(i * ratio)])); pcm.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  const ratio = rate / 16000; const n = Math.floor(len / ratio); const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio)); let sum = 0; for (let j = a; j < b && j < len; j++) sum += all[j]; out[i] = sum / (b - a); }
+  let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
+  const thr = Math.max(0.02, peak * 0.08); let st = 0, en = n; while (st < n && Math.abs(out[st]) < thr) st++; while (en > st && Math.abs(out[en - 1]) < thr) en--;
+  st = Math.max(0, st - 4800); en = Math.min(n, en + 4800);            // keep 0.3 s either side so first and last words aren't clipped
+  const gain = peak > 0.001 ? Math.min(8, 0.9 / peak) : 1; const m = en - st; const pcm = new DataView(new ArrayBuffer(m * 2));
+  for (let i = 0; i < m; i++) { const s = Math.max(-1, Math.min(1, out[st + i] * gain)); pcm.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
   return wav(new Uint8Array(pcm.buffer), 16000);
 }
 
@@ -83,8 +89,10 @@ export function useDictation(onText: (text: string, note?: string) => void, lang
   const start = useCallback(async () => {
     if (rec.current) return finish();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-      const ctx = new AudioContext(); const src = ctx.createMediaStreamSource(stream); const node = ctx.createScriptProcessor(4096, 1, 1); const buf: Float32Array[] = [];
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      // A 16 kHz context lets the browser resample properly; some browsers refuse that for a microphone, so fall back.
+      let ctx: AudioContext, src: MediaStreamAudioSourceNode;
+      try { ctx = new AudioContext({ sampleRate: 16000 }); src = ctx.createMediaStreamSource(stream); } catch { ctx = new AudioContext(); src = ctx.createMediaStreamSource(stream); } const node = ctx.createScriptProcessor(4096, 1, 1); const buf: Float32Array[] = [];
       let spoke = false, quietSince = 0; const auto = !!opts.autoStop;
       node.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); buf.push(new Float32Array(d)); let p = 0; for (let i = 0; i < d.length; i += 64) p = Math.max(p, Math.abs(d[i])); const lv = Math.min(1, p * 2.2); setLevel(lv);
         if (auto) { const now = Date.now(); if (lv > 0.12) { spoke = true; quietSince = 0; } else if (spoke) { quietSince ||= now; if (now - quietSince > 1300) { spoke = false; setTimeout(() => finish(), 0); } } } };

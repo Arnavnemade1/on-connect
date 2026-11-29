@@ -12,6 +12,7 @@ import { CARE_STAGES, DEFAULT_PROFILE, type Profile } from "@/lib/engine";
 import { LANGS } from "@/lib/langs";
 import MemoryPanel from "@/components/MemoryPanel";
 import { useAccount } from "@/lib/account";
+import { MyCarers } from "@/components/Links";
 import { supabase } from "@/lib/supabase/client";
 import { Lock, Stethoscope } from "lucide-react";
 
@@ -48,10 +49,10 @@ interface Version { ts: string; changes: string[]; }
 const FIELDS: [keyof Profile, string][] = [["role", "Role"], ["age", "Age range"], ["lang", "Language"], ["caregiver", "Caregiver involvement"], ["accessibility", "Accessibility"], ["stage", "Care stage"], ["procedures", "Procedures"], ["diagnosis", "Diagnosis (user-provided)"], ["topics", "Topics"], ["concerns", "Concerns"], ["detail", "Detail"], ["format", "Preferences"], ["notes", "Notes"]];
 const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") || "none" : typeof v === "string" ? (v.length > 60 ? `${v.length} characters` : v || "none") : String(v ?? "none"));
 
-/** Guests running the prototype see the research tools in the menu; this hides them (signed-in child accounts never see them). */
+/** Shows the research panel in chat: how each answer was adapted and measured. Research pages stay research-team only. */
 function ResearchToggle() {
   const [on, setOn] = useState(false); useEffect(() => { try { setOn(localStorage.getItem("onc.research") === "1"); } catch {} }, []);
-  return <label className="inline" style={{ marginTop: 20 }}><input type="checkbox" checked={on} onChange={e => { setOn(e.target.checked); try { localStorage.setItem("onc.research", e.target.checked ? "1" : "0"); } catch {} }} /> Demonstrating the research prototype? Show research tools (guests only; signed-in research team accounts always see them)</label>;
+  return <label className="inline" style={{ marginTop: 20 }}><input type="checkbox" checked={on} onChange={e => { setOn(e.target.checked); try { localStorage.setItem("onc.research", e.target.checked ? "1" : "0"); } catch {} }} /> Show the research panel in chat (how each answer was adapted and measured)</label>;
 }
 
 export default function Setup() {
@@ -72,6 +73,7 @@ export default function Setup() {
     <div className="eyebrow">Your profile</div><h1>{kid ? "Tell me about you" : "How Onconnect should talk with you"}</h1>
     <p>{kid ? "You can skip anything. You can change it later." : "Everything here is optional and you can change it any time. Start with a little, and add more when it helps."}</p>
     <CareContextCard />
+    {acct.signedIn && (acct.mode === "child" || acct.mode === "adult") && <div className="profconn"><MyCarers /></div>}
     <div className="card">
       <div className="progress"><i style={{ width: `${((step + 1) / steps) * 100}%` }} /></div>
       <p className="muted">Step {step + 1} of {steps}</p>
@@ -99,7 +101,7 @@ export default function Setup() {
         <label>{kid ? "Short or long answers?" : "How much detail?"}</label><div className="chips">{(["short", "balanced", "detailed"] as const).map(d => <Chip key={d} on={p.detail === d} onClick={() => setP({ ...p, detail: d })}>{d === "short" ? "Short" : d === "balanced" ? (kid ? "Medium" : "Balanced") : (kid ? "Long" : "Detailed")}</Chip>)}</div>
         {!kid && <><label>Also</label><div className="chips">{FORMATS.map(([v, l]) => <Chip key={v} on={p.format.includes(v)} onClick={() => setP({ ...p, format: toggle(p.format, v) })}>{l}</Chip>)}</div></>}
         <VoiceSettings young={p.age === "3-5" || p.age === "6-8"} />
-        {!acct.signedIn && <ResearchToggle />}</>}
+        {!acct.researcher && <ResearchToggle />}</>}
       {step === 4 && <><h2>{kid ? "Anything else?" : "In your own words"}</h2>
         <p className="muted">{kid ? "You can tell me anything you want me to know, or skip this. A grown-up can help you type." : <>What you are going through, what you have been told, what confuses you, how you like to learn. It is optional and not a medical record.</>}</p>
         <textarea className="big" value={p.notes ?? ""} maxLength={4000} onChange={e => setP({ ...p, notes: e.target.value })} placeholder="In your own words…" aria-label="Notes for Onconnect" />

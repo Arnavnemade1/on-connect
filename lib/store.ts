@@ -9,6 +9,7 @@ export interface CheckResult { topic: string; q: string; choice: number; correct
 export interface Msg { id: string; role: "user" | "bot"; text: string; reply?: Reply; feedback?: "up" | "down" | "simpler" | "detail"; stopped?: boolean; check?: CheckResult; }
 export interface Saved { questions: Record<string, string[]>; understood: string[]; }
 
+const LOCAL = "onc:local";
 function load<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
 }
@@ -16,10 +17,12 @@ export function useLocal<T>(key: string, fallback: T): [T, (v: T | ((p: T) => T)
   const [val, setVal] = useState<T>(fallback);
   const [ready, setReady] = useState(false);
   useEffect(() => { setVal(load(key, fallback)); setReady(true); /* eslint-disable-next-line */ }, [key]);
-  useEffect(() => { const h = (e: Event) => { if ((e as CustomEvent).detail?.key === key) setVal(load(key, fallback)); }; addEventListener(REMOTE, h); return () => removeEventListener(REMOTE, h); /* eslint-disable-next-line */ }, [key]);
+  // Reload when the value changes elsewhere: pulled from the cloud (REMOTE), or written by another part of this page (LOCAL),
+  // so every component using the same key (for example the language menu and the chat) stays in step.
+  useEffect(() => { const h = (e: Event) => { if ((e as CustomEvent).detail?.key === key) setVal(load(key, fallback)); }; addEventListener(REMOTE, h); addEventListener(LOCAL, h); return () => { removeEventListener(REMOTE, h); removeEventListener(LOCAL, h); }; /* eslint-disable-next-line */ }, [key]);
   const set = (v: T | ((p: T) => T)) => setVal(prev => {
     const next = typeof v === "function" ? (v as (p: T) => T)(prev) : v;
-    try { localStorage.setItem(key, JSON.stringify(next)); notifyWrite(key); } catch {}
+    try { localStorage.setItem(key, JSON.stringify(next)); notifyWrite(key); queueMicrotask(() => dispatchEvent(new CustomEvent(LOCAL, { detail: { key } }))); } catch {}
     return next;
   });
   return [val, set, ready];

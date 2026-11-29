@@ -15,7 +15,7 @@ export default function Privacy() {
       <li>Accounts use a username and password, so children don&apos;t need an email. Passwords are stored only as bcrypt hashes. An optional email or phone number, for account recovery, is encrypted in the database and can only be decrypted by an administrator.</li>
       <li>Every account has an 8-digit ID. Parents and physicians use it to send a connection request; nothing is shared until the patient (or, for a physician and a younger child, their parent) accepts, and they are told exactly what will be visible first.</li>
       <li>A physician linked to a patient can see their profile, conversations, check-ins and quiz results, add context to their profile, send readings and answer questions. Readings record whether they were opened, read or skimmed (time on screen and scroll depth), and that is shown to the physician.</li>
-      <li>Physician and research team accounts must be approved by an administrator before they get any access.</li>
+      <li>Research team accounts must be approved by an administrator before they get any access. Physicians see nothing about a patient until that patient (or, for a child, their parent) accepts the connection.</li>
       <li>Uploaded photos and files are sent to the AI model to answer your question and are not stored by the app. Crop out names and faces first.</li></ul></div>
     <div className="card"><h2>Family and research accounts</h2><ul>
       <li>A parent can create a child&apos;s account (linked straight away; the child is told when they first sign in), add a child by ID, or pair with a 6-digit code that works once and expires after 15 minutes.</li>

@@ -19,7 +19,7 @@ export default function PhysicianHome() {
   const rows = useMemo(() => (pts ?? []).map(p => { const s = summarize(p); return { p, s, f: flags(p, s) }; }).sort((a, b) => b.f.filter(x => x.level === "high").length - a.f.filter(x => x.level === "high").length || b.f.length - a.f.length), [pts]);
   if (!acct.loaded) return null;
   if (!acct.signedIn) return <><h1>Physician sign-in</h1><p><Link href="/account">Sign in or create a physician account</Link>.</p></>;
-  if (!acct.physician) return <><div className="eyebrow">Physician</div><h1>Waiting for approval</h1><div className="callout"><Clock size={15} /> An administrator needs to approve your physician account before you can connect with patients. Meanwhile you can use the informational chat and the procedure explainers.</div><p><Link href="/chat">Open the information chat</Link></p></>;
+  if (!acct.physician) return <><div className="eyebrow">Physician</div><h1>Setting up your physician account</h1><div className="callout"><Clock size={15} /> Your account is being set up. Sign out and back in to load the physician tools.</div><p><Link href="/chat">Open the information chat</Link></p></>;
   const shown = rows.filter(r => !filter || (r.p.username ?? "").includes(filter.toLowerCase()) || (r.p.publicId ?? "").includes(filter.replace(/\D/g, "")));
   const openQs = rows.reduce((n, r) => n + r.p.questions.filter(q => !q.answer).length, 0);
   const sendBulk = async () => { const sb = supabase(); if (!sb || !acct.user || !sel.length || !bulk.title.trim() || !bulk.body.trim()) return; const words = bulk.body.trim().split(/\s+/).length;
