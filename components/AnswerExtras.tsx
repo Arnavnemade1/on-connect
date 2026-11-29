@@ -2,6 +2,7 @@
 import ProcedureDiagram, { SCENE as SCENE_MAP } from "@/components/ProcedureDiagram";
 import { TOPICS as TOPICS_ALL } from "@/lib/content";
 import { Images } from "lucide-react";
+import ImagePanel from "@/components/ImagePanel";
 // Pieces shown under each answer: where the information comes from, what adapted (with undo), and a quick teach-back check.
 import { useState } from "react";
 import { ArrowUpRight, BookmarkPlus, Check, MessageCircleQuestion, RotateCcw, X } from "lucide-react";
@@ -48,9 +49,13 @@ export function CareQuestions({ reply }: { reply: Reply }) {
 }
 
 /** Collapsible step-by-step picture for the answer's procedure. */
-export function AnswerDiagram({ reply }: { reply: Reply }) {
-  const [open, setOpen] = useState(false); const t = TOPICS_ALL.find(x => x.id === reply.topicId);
-  if (!t || !SCENE_MAP[t.id] || reply.safety) return null;
-  return (<div className="adiag">{open ? <ProcedureDiagram topicId={t.id} steps={t.steps} title={t.title} />
-    : <button className="btn alt sm" onClick={() => setOpen(true)}><Images size={14} /> See it step by step</button>}</div>);
+/** Pictures in the chat: the step-by-step demonstration from the Procedures tab (opened automatically for younger readers and
+ *  when the question is about a procedure) and, for teens, adults and parents, openly licensed photos with credits. */
+export function AnswerDiagram({ reply, auto = false, age, role }: { reply: Reply; auto?: boolean; age?: import("@/lib/content").Level; role?: string }) {
+  const [open, setOpen] = useState(auto); const t = TOPICS_ALL.find(x => x.id === reply.topicId);
+  if (!t || reply.safety) return null;
+  return (<div className="adiag">{SCENE_MAP[t.id] && (open ? <figure className="inchatfig"><ProcedureDiagram topicId={t.id} steps={t.steps} title={t.title} />
+      <figcaption className="muted"><Images size={12} /> From the <a href={`/procedures/${t.id}`}>Procedures tab: {t.title}</a></figcaption></figure>
+    : <button className="btn alt sm" onClick={() => setOpen(true)}><Images size={14} /> See it step by step</button>)}
+    {age && role && <ImagePanel topicId={t.id} title={t.title} age={age} role={role} compact />}</div>);
 }

@@ -4,7 +4,9 @@ export const OR_MODEL = () => process.env.OPENROUTER_MODEL || "~openai/gpt-terra
 const BASE = () => process.env.OPENROUTER_BASE || "https://openrouter.ai/api/v1";
 const headers = (key: string) => ({ authorization: `Bearer ${key}`, "content-type": "application/json", "x-title": "Onconnect", ...(process.env.OPENROUTER_REFERER ? { "http-referer": process.env.OPENROUTER_REFERER } : {}) });
 const body = (system: string, turns: Turn[], max: number, stream: boolean) => JSON.stringify({ model: OR_MODEL(), stream, max_tokens: max,
-  messages: [{ role: "system", content: system }, ...turns.map(t => ({ role: t.role === "model" ? "assistant" : "user", content: t.text }))] });
+  messages: [{ role: "system", content: system }, ...turns.map(t => ({ role: t.role === "model" ? "assistant" : "user", content: t.parts?.length
+    ? [{ type: "text", text: t.text }, ...t.parts.map(p => (p.type === "image" ? { type: "image_url", image_url: { url: p.url } } : { type: "file", file: { filename: p.name, file_data: p.url } }))]
+    : t.text }))] });
 
 export async function orGenerate(key: string, system: string, turns: Turn[], opts: { timeout?: number; maxOutputTokens?: number } = {}): Promise<GenResult> {
   const t0 = Date.now();

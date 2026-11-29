@@ -11,7 +11,7 @@ const KEY = "onc.theme";
 /** Older versions stored "light" or "dark". */
 export function readTheme(): ThemeChoice {
   try { const t = localStorage.getItem(KEY); if (t === "dark") return "night"; if (t === "light") return "calm"; if (t && THEMES.some(x => x.id === t)) return t as ThemeChoice; } catch { /* storage blocked */ }
-  return "system";
+  return "bright";   // Bright is the default: simpler and friendlier for children
 }
 export function saveTheme(t: ThemeChoice) { try { localStorage.setItem(KEY, t); } catch { /* storage blocked */ } }
 export function resolveTheme(t: ThemeChoice): "bright" | "calm" | "night" {
@@ -19,4 +19,4 @@ export function resolveTheme(t: ThemeChoice): "bright" | "calm" | "night" {
   return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "bright";
 }
 /** Inline script for <head> so the first paint already has the right colors. Landing page and admin keep their own look. */
-export const THEME_BOOT = `try{var t=localStorage.getItem('${KEY}');if(t==='dark')t='night';if(t==='light')t='calm';if(!t||t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'night':'bright';var p=location.pathname;document.documentElement.dataset.theme=(p==='/'||p.indexOf('/admin')===0)?'night':t}catch(e){}`;
+export const THEME_BOOT = `try{var t=localStorage.getItem('${KEY}');if(t==='dark')t='night';if(t==='light')t='calm';if(!t)t='bright';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'night':'bright';var p=location.pathname;document.documentElement.dataset.theme=(p==='/'||p.indexOf('/admin')===0)?'night':t}catch(e){}`;

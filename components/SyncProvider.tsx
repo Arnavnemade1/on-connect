@@ -10,7 +10,16 @@ interface Ctx { configured: boolean; user: User | null; status: Status; lastSync
 const C = createContext<Ctx>({ configured: false, user: null, status: "off", lastSync: null, error: null, syncNow: async () => {}, signOut: async () => {}, deleteCloud: async () => {}, ready: true });
 export const useSync = () => useContext(C);
 
-const META = "onc.syncmeta", LAST = "onc.synclast";
+const META = "onc.syncmeta", LAST = "onc.synclast", LASTUSER = "onc.lastuser";
+/** Personal data kept on this device. Cleared on sign-out, and when a different account signs in, so the next person on a shared
+ *  device never sees (or merges in) someone else's chats. Display settings such as theme and text size are kept. */
+const PERSONAL = [...SYNC_KEYS, "onc.checkins", "onc.retention", "onc.checks", "onc.ciskip", "onc.profilehist", "onc.voicemode", META, LAST];
+function clearPersonal() { try { for (const k of PERSONAL) localStorage.removeItem(k); } catch { /* storage blocked */ } }
+/** Returns true when the page must reload because another account's data was cleared. */
+function switchUser(id: string): boolean {
+  try { const prev = localStorage.getItem(LASTUSER); localStorage.setItem(LASTUSER, id); if (prev && prev !== id) { clearPersonal(); return true; } } catch { /* storage blocked */ }
+  return false;
+}
 const readMeta = (): Meta => { try { return JSON.parse(localStorage.getItem(META) || "{}"); } catch { return {}; } };
 const readLocal = (): Record<string, unknown> => { const o: Record<string, unknown> = {}; for (const k of SYNC_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = JSON.parse(v); } catch {} } return o; };
 
@@ -50,8 +59,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   // session
   useEffect(() => {
     const sb = supabase(); if (!sb) return; try { setLast(localStorage.getItem(LAST)); } catch {}
-    sb.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); uid.current = data.session?.user.id ?? null; setStatus(data.session ? "idle" : "signed-out"); setReady(true); if (data.session) void syncNow(); });
-    const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { uid.current = s?.user.id ?? null; setUser(s?.user ?? null); setStatus(s ? "idle" : "signed-out"); if (ev === "SIGNED_IN" && s) void syncNow(); });
+    sb.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); uid.current = data.session?.user.id ?? null; setStatus(data.session ? "idle" : "signed-out"); setReady(true); if (data.session) { if (switchUser(data.session.user.id)) { location.reload(); return; } void syncNow(); } });
+    const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { uid.current = s?.user.id ?? null; setUser(s?.user ?? null); setStatus(s ? "idle" : "signed-out"); if (ev === "SIGNED_IN" && s) { if (switchUser(s.user.id)) { location.reload(); return; } void syncNow(); } });
     return () => sub.subscription.unsubscribe();
   }, [syncNow]);
 
@@ -64,7 +73,11 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     addEventListener(WRITE, h); return () => { removeEventListener(WRITE, h); if (timer.current) clearTimeout(timer.current); };
   }, [configured, push]);
 
-  const signOut = useCallback(async () => { await supabase()?.auth.signOut(); }, []);
+  const signOut = useCallback(async () => {
+    try { await syncNow(); } catch { /* still sign out */ }
+    await supabase()?.auth.signOut(); clearPersonal(); try { localStorage.removeItem(LASTUSER); } catch { /* storage blocked */ }
+    location.href = "/account";
+  }, [syncNow]);
   const deleteCloud = useCallback(async () => { const sb = supabase(); if (!sb) return; const { error: e } = await sb.rpc("delete_my_data"); if (e) fail(e); else { try { localStorage.removeItem(META); } catch {} setLast(null); } }, []);
   return <C.Provider value={{ configured, user, status, lastSync, error, syncNow, signOut, deleteCloud, ready }}>{children}</C.Provider>;
 }

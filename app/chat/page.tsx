@@ -2,7 +2,7 @@
 import { deidentify, redactionSummary } from "@/lib/deidentify";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, Check, Cloud, CloudOff, Copy, CornerDownRight, Download, Flag, Info, Magnet, Loader2, Mic, PanelRight, Printer, RotateCw, Scan, ShieldCheck, Square, Stethoscope, ThumbsDown, ThumbsUp, Volume2, X, type LucideIcon } from "lucide-react";
+import { AudioLines, FileText, Paperclip, ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, Check, Cloud, CloudOff, Copy, CornerDownRight, Download, Flag, Info, Magnet, Loader2, Mic, PanelRight, Printer, RotateCw, Scan, ShieldCheck, Square, Stethoscope, ThumbsDown, ThumbsUp, Volume2, X, type LucideIcon } from "lucide-react";
 import { useBookmarks, useChecks, useCheckins, useLocal, useLog, useMemory, useProfile, useRetention, useViewed, type LogEvent, type Msg } from "@/lib/store";
 import CheckInCard, { RetentionCard } from "@/components/CheckIn";
 import { askAfter, isDue, MEASURES, PRE_MEASURES, RETENTION_GAP, turnMeasures, type CheckIn } from "@/lib/quant";
@@ -23,8 +23,34 @@ import { LANGS, langOf } from "@/lib/langs";
 import { useSmooth } from "@/lib/useSmooth";
 import Md from "@/components/Md";
 import { shareAnswer } from "@/lib/research";
+import { useAccount, useResearchAccess } from "@/lib/account";
+import { audienceOf as audienceFor, composerPlaceholder, finishLabel, highlightHint } from "@/lib/roles";
+import { sessionQuant } from "@/lib/quant";
+import VoiceMode from "@/components/VoiceMode";
+import FinishScores from "@/components/FinishScores";
+import { LinkBadge } from "@/components/Links";
+import { supabase } from "@/lib/supabase/client";
+import type { Attachment, CareContext } from "@/lib/pipeline";
 
-const SUGGEST: [string, LucideIcon][] = [["What happens during a biopsy?", Stethoscope], ["What is an MRI?", Magnet], ["Can you explain a CT scan?", Scan], ["What does tissue mean?", BookOpen]];
+const SUGGEST: Record<"child" | "young" | "adult" | "parent" | "physician", [string, LucideIcon][]> = {
+  child: [["What happens during a biopsy?", Stethoscope], ["What is an MRI?", Magnet], ["Can you explain a CT scan?", Scan], ["What does tissue mean?", BookOpen]],
+  young: [["What is an MRI?", Magnet], ["Will a blood test hurt?", Stethoscope], ["What is a CT scan?", Scan]],
+  adult: [["What happens during a bone marrow biopsy?", Stethoscope], ["What is my PET scan looking for?", Scan], ["What is chemotherapy like day to day?", Magnet], ["What questions should I ask my care team?", BookOpen]],
+  parent: [["How do I explain an MRI to a 6-year-old?", Magnet], ["What happens during a lumbar puncture?", Stethoscope], ["How can I help my child before a blood draw?", BookOpen], ["What does neutropenia mean?", Scan]],
+  physician: [["Summarize patient-education points for lumbar puncture", Stethoscope], ["Draft a PET scan explanation for ages 6–8", Scan], ["What do the sources say about MRI sedation in children?", Magnet], ["Plain-language definition of neutropenia", BookOpen]],
+};
+const TEXT_EXT = /\.(txt|md|csv|json)$/i;
+/** Reads an upload. Photos are scaled down on the device (max 1600 px) so they upload quickly; PDFs up to 4 MB; text up to 60,000 characters. */
+async function readUpload(f: File): Promise<Attachment | string> {
+  if (f.type.startsWith("image/")) {
+    const url = URL.createObjectURL(f); const img = new Image(); img.src = url; await img.decode().catch(() => null);
+    if (!img.width) return `Couldn't open ${f.name}.`; const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); return { name: f.name, kind: "image", data: c.toDataURL("image/jpeg", 0.85) };
+  }
+  if (f.type === "application/pdf") { if (f.size > 4_000_000) return `${f.name} is over 4 MB.`; const data = await new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(f); }); return { name: f.name, kind: "pdf", data }; }
+  if (f.type.startsWith("text/") || TEXT_EXT.test(f.name)) { const t = await f.text(); return { name: f.name, kind: "text", data: t.slice(0, 60000) }; }
+  return `${f.name}: only photos, PDFs and text files can be read.`;
+}
 const uid = () => Math.random().toString(36).slice(2, 10);
 interface Live { id: string; text: string; status: string; committed: boolean; }
 interface Health { ok: boolean; status: string; model: string; }
@@ -38,6 +64,10 @@ function Bubble({ text, animate, rtl, onTick, onCaughtUp }: { text: string; anim
 
 export default function Chat() {
   const [profile, setProfile, pready] = useProfile();
+  const acct = useAccount(); const researchAccess = useResearchAccess();
+  const aud = audienceFor(acct.mode, profile.age); const informational = aud === "parent" || aud === "physician"; const patient = !informational; const young = aud === "3-5" || aud === "6-8";
+  const [voiceMode, setVoiceMode] = useLocal<boolean>("onc.voicemode", false); const [files, setFiles] = useState<Attachment[]>([]); const fileRef = useRef<HTMLInputElement>(null);
+  const [finish, setFinish] = useState(false); const [care, setCare] = useState<CareContext[]>([]);
   const { active, activeId, ready, addMsg, patchMsg, removeMsg, newChat } = useChat();
   const msgs = active?.msgs ?? [];
   const [, setLog] = useLog(); const [marks, setMarks] = useBookmarks(); const [memory, setMemory] = useMemory(); const [, setViewed] = useViewed(); const [, setChecks] = useChecks(); const sync = useSync();
@@ -63,6 +93,10 @@ export default function Chat() {
   const checkHealth = useCallback(() => { setHealth(null); fetch("/api/health").then(r => r.json()).then(setHealth).catch(() => setHealth({ ok: false, status: "server unreachable", model: "" })); }, []);
   useEffect(checkHealth, [checkHealth]);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+  // Context the patient's physician or parent added to their profile goes with each question (the patient can read it, not edit it).
+  useEffect(() => { const sb = supabase(); if (!sb || !sync.user || !patient) { setCare([]); return; } sb.from("patient_context").select("kind,diagnosis,body").eq("patient_id", sync.user.id).then(({ data }) => setCare((data ?? []) as CareContext[])); }, [sync.user, patient]);
+  useEffect(() => { setFinish(false); }, [activeId]);
+  const addFiles = async (list: FileList | null) => { if (!list) return; for (const f of Array.from(list).slice(0, 4 - files.length)) { const r = await readUpload(f); if (typeof r === "string") say(r); else setFiles(fs => [...fs, r].slice(0, 4)); } if (fileRef.current) fileRef.current.value = ""; };
   const dict = useDictation(onDictated, lang.code);
 
   useEffect(() => { if (!ready || !pready || sentQ.current) return; sentQ.current = true; const q = new URLSearchParams(location.search).get("q"); if (q) { history.replaceState(null, "", "/chat"); newChat(); setPendingQ(q); } }, [ready, pready, newChat]);
@@ -76,8 +110,9 @@ export default function Chat() {
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, [busy]);
 
-  async function send(raw: string, clar: string | null = null, regenOf: Msg | null = null) {
+  async function send(raw: string, clar: string | null = null, regenOf: Msg | null = null, viaVoice = false) {
     if (!raw.trim() || busy) return;
+    const attach = regenOf ? [] : files; if (!regenOf) setFiles([]);
     // Names, contact details, record numbers and full dates never leave this device or get saved.
     const di = deidentify(raw); const q = di.text; if (di.total) say(`For your privacy we removed ${redactionSummary(di.redactions)} before sending.`);
     const base = regenOf ? msgs.slice(0, msgs.findLastIndex(m => m.role === "user")) : msgs;          // history excludes the turn being (re)answered
@@ -85,13 +120,13 @@ export default function Chat() {
     const memIn = regenOf ? ([...base].reverse().find(m => m.reply)?.reply?.memory ?? DEFAULT_MEMORY) : memory;   // regenerate must not double-count signals
     const history = base.slice(-8).map(m => ({ role: m.role, text: m.text }));
     const userMsgId = regenOf ? ([...base].reverse().find(m => m.role === "user")?.id ?? uid()) : uid();
-    const sid = regenOf ? (active?.id ?? uid()) : addMsg({ id: userMsgId, role: "user", text: q });
+    const sid = regenOf ? (active?.id ?? uid()) : addMsg({ id: userMsgId, role: "user", text: attach.length ? `${q}\n\n📎 ${attach.map(f => f.name).join(", ")}` : q });
     if (pendingPre) { const pid = pendingPre; setCheckins(cs => cs.map(c => (c.id === pid ? { ...c, conv: sid } : c))); setPendingPre(null); }
     liveConvo.current = sid; setInput(""); if (ta.current) ta.current.style.height = "auto"; stick.current = true; setFu(null);
     const id = uid(); const ac = new AbortController(); abort.current = ac; let text = "";
     setLive({ id, text: "", status: "Thinking", committed: false });
     try {
-      const r = await fetch("/api/chat", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q, redactions: di.redactions, profile, lastTopic: last, memory: memIn, history, stream: true, conversationId: sid, messageId: id, userMessageId: userMsgId, title: active?.title ?? q.slice(0, 48) }) });
+      const r = await fetch("/api/chat", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q, redactions: di.redactions, profile, lastTopic: last, memory: memIn, history, stream: true, conversationId: sid, messageId: id, userMessageId: userMsgId, title: active?.title ?? q.slice(0, 48), careContext: care, attachments: attach, voice: viaVoice || voiceMode }) });
       if (!r.ok || !r.body) throw new Error(r.status === 429 ? "rate" : "http");
       const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let final: Reply | null = null;
       for (;;) {
@@ -111,7 +146,7 @@ export default function Chat() {
       if (regenOf) removeMsg(regenOf.id);
       setMemory(reply.memory); if (reply.topicId) setViewed(v => [reply.topicId!, ...v.filter(x => x !== reply.topicId)].slice(0, 20));
       addMsg({ id, role: "bot", text: reply.text, reply }); setSel(id);
-      { const vp = readVoice(); let stored = false; try { stored = !!localStorage.getItem("onc.voice"); } catch { /* blocked */ } if (stored ? vp.auto : profile.age === "3-5" || profile.age === "6-8") { bumpUsage("readAloud"); voice.speak(id, reply.text, lang.speech); } } setLive(l => l && { ...l, text: reply.text, committed: true });
+      if (!voiceMode && patient) { const vp = readVoice(); let stored = false; try { stored = !!localStorage.getItem("onc.voice"); } catch { /* blocked */ } if (stored ? vp.auto : profile.age === "3-5" || profile.age === "6-8") { bumpUsage("readAloud"); voice.speak(id, reply.text, lang.speech); } } setLive(l => l && { ...l, text: reply.text, committed: true });
       const ev: LogEvent = { id, session: sid, signals: reply.signals, level: reply.plan?.level, events: reply.events?.length ?? 0, reversals: 0, emotion: reply.psych?.declined ? "declined" : reply.psych?.type ?? null, acknowledged: reply.psych?.expressed ? reply.psych.acknowledged : null, citeCoverage: reply.citations?.coverage ?? null, citeWeak: reply.citations?.weak ?? 0, checks: 0, checksCorrect: 0, latency: reply.latencyMs, memoryOps: (reply.ops ?? []).filter(o => o.op !== "accessed" && o.op !== "confirmed").length, stage: profile.stage || "", role: profile.role, resources: reply.resources?.length ?? 0, targetGrade: reply.plan?.targetGrade ?? null, ts: reply.ts ?? new Date().toISOString(), age: profile.age, detail: profile.detail, format: profile.format, topic: reply.topicId, adaptations: reply.adaptations, source: reply.source,
         coverage: reply.coverage ?? null, grade: reply.metrics?.grade ?? null, words: reply.metrics?.words ?? null, model: reply.model ?? "unknown", promptVersion: reply.promptVersion ?? "", safety: reply.safety, clarification: regenOf ? "REGENERATE" : clar, feedback: null, lang: reply.lang, mode: reply.mode };
       setLog(l => [...l, ev]); void shareAnswer(ev);
@@ -135,7 +170,7 @@ export default function Chat() {
     setLog(l => l.map(e => (e.id === m.id ? { ...e, checks: (e.checks ?? 0) + 1, checksCorrect: (e.checksCorrect ?? 0) + (correct ? 1 : 0), events: (e.events ?? 0) + out.events.length } : e)));
     record("check", { conversationId: active?.id, messageId: m.id, check, events: out.events, ops: out.ops, memory: out.memory }); setAnnounce(correct ? "Correct." : "Not quite. The next explanation will change approach."); };
   const undo = (eventId: string, msgId?: string) => { setMemory(reverseEvent(memory, eventId, init)); if (msgId) setLog(l => l.map(e => (e.id === msgId ? { ...e, reversals: (e.reversals ?? 0) + 1 } : e))); record("reversal", { conversationId: active?.id, event: eventId }); say("Undone. The next answer uses the previous setting."); };
-  const who: CheckIn["who"] = profile.role === "caregiver" ? "caregiver" : "child";
+  const who: CheckIn["who"] = aud === "adult" || informational ? "caregiver" : "child";
   const saveCheckin = (c: CheckIn) => { setCheckins(cs => [...cs, c]); bumpUsage("checkins"); record("checkin", { conversationId: c.conv, messageId: c.msgId, checkin: c }); say("Thanks. That helps us see whether the explanations are working."); };
   const skip = (key: string) => setSkips(s => [...s.slice(-200), key]);
   const answerRetention = (id: string, choice: number) => { const ts = new Date().toISOString(); const turn = msgs.filter(x => x.role === "bot" && x.reply).length;
@@ -163,41 +198,60 @@ export default function Chat() {
   const en = (rep?.lang ?? "en") === "en";
   const answersSoFar = msgs.filter(m => m.role === "bot" && m.reply);
   const convId = active?.id ?? null;
-  const needPre = !pendingPre && !skips.includes(`pre:${convId ?? "new"}`) && !checkins.some(c => c.phase === "pre" && (c.conv === convId || (c.conv == null && c.id === pendingPre)));
-  const turnFor = (m: Msg) => { const n = answersSoFar.findIndex(x => x.id === m.id) + 1; return m.id === lastBot?.id && askAfter(n) && !skips.includes(`turn:${m.id}`) && !checkins.some(c => c.msgId === m.id) ? n : 0; };
-  const due = retention.find(r => isDue(r, convId, answersSoFar.length) && !skips.includes(`ret:${r.id}`) && QUIZ[r.topic]);
+  const needPre = patient && !pendingPre && !skips.includes(`pre:${convId ?? "new"}`) && !checkins.some(c => c.phase === "pre" && (c.conv === convId || (c.conv == null && c.id === pendingPre)));
+  const turnFor = (m: Msg) => { if (!patient) return 0; const n = answersSoFar.findIndex(x => x.id === m.id) + 1; return m.id === lastBot?.id && askAfter(n) && !skips.includes(`turn:${m.id}`) && !checkins.some(c => c.msgId === m.id) ? n : 0; };
+  const due = !patient ? undefined : retention.find(r => isDue(r, convId, answersSoFar.length) && !skips.includes(`ret:${r.id}`) && QUIZ[r.topic]);
 
+  const convRetention = retention.filter(r => r.conv === convId && r.correct == null && QUIZ[r.topic] && !skips.includes(`ret:${r.id}`)).slice(0, 3);
+  const postSkipped = skips.includes(`post:${convId}`);
+  const finishEl = (<div className="finish" role="region" aria-label="Finishing up"><h3>{young ? "Great job today!" : aud === "adult" ? "Wrapping up" : "Before you go"}</h3>
+    {!checkins.some(c => c.phase === "post" && c.conv === convId) && !postSkipped && <CheckInCard phase="post" measures={MEASURES.map(d => d.id)} who={who} conv={convId} msgId={null} onDone={saveCheckin} onSkip={() => skip(`post:${convId}`)} />}
+    {convRetention.length > 0 && <><p className="muted">{young ? "Can you remember these?" : "One last check on what you learned earlier:"}</p>{convRetention.map(r => <RetentionCard key={r.id} q={r.q} options={r.options} onAnswer={c => answerRetention(r.id, c)} onSkip={() => skip(`ret:${r.id}`)} />)}</>}
+    {(checkins.some(c => c.phase === "post" && c.conv === convId) || postSkipped) && !convRetention.length && active && <FinishScores q={sessionQuant(active, checkins, retention)} young={young} />}
+    <div className="row"><button className="btn" onClick={() => { setFinish(false); newChat(); }}>Start a new conversation</button><button className="btn alt" onClick={() => setFinish(false)}>Keep asking</button></div></div>);
+  const fin = finishLabel(aud); const postDone = checkins.some(c => c.phase === "post" && c.conv === convId);
+  const startFinish = () => { setFinish(true); setTimeout(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }), 80); };
   const composerEl = (<div className="composer"><div className="col760">
+    {files.length > 0 && <div className="fchips">{files.map((f, i) => <span key={i} className="fchip">{f.kind === "image" ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={f.data} alt="" /> : <FileText size={14} />}{f.name}<button onClick={() => setFiles(fs => fs.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}><X size={12} /></button></span>)}
+      {files.some(f => f.kind !== "text") && <span className="muted fnote">Photos and PDFs can show names or faces; crop those out first.</span>}</div>}
     <form className="pill" onSubmit={e => { e.preventDefault(); busy ? stop() : send(input); }}>
-      <textarea ref={ta} rows={1} value={input} placeholder="Ask about a procedure, scan, or medical word" aria-label="Your question" maxLength={1000} dir="auto"
+      <input ref={fileRef} type="file" hidden multiple accept="image/*,application/pdf,.txt,.md,.csv,text/plain" onChange={e => addFiles(e.target.files)} />
+      {!young && <button type="button" className="icon" onClick={() => fileRef.current?.click()} disabled={files.length >= 4} aria-label="Attach a photo or file" title="Attach a photo, PDF or text file"><Paperclip size={18} /></button>}
+      <textarea ref={ta} rows={1} value={input} placeholder={composerPlaceholder(aud)} aria-label="Your question" maxLength={1000} dir="auto"
         onChange={e => { setInput(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(180, e.target.scrollHeight) + "px"; }}
         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} />
       {dict.state === "recording" && <span className="rec" aria-live="polite"><i style={{ transform: `scaleY(${0.25 + dict.level * 0.75})` }} /><i style={{ transform: `scaleY(${0.2 + dict.level})` }} /><i style={{ transform: `scaleY(${0.25 + dict.level * 0.6})` }} />0:{String(dict.secs).padStart(2, "0")}</span>}
       <button type="button" className={"icon" + (dict.state !== "idle" ? " on" : "")} onClick={dict.toggle} disabled={dict.state === "working"} aria-label={dict.state === "recording" ? "Stop recording" : "Speak your question"} title={dict.state === "recording" ? "Tap to stop" : dict.state === "working" ? "Writing down what you said" : "Speak your question"}>{dict.state === "working" ? <Loader2 size={19} className="spin" /> : dict.state === "recording" ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}</button>
       {busy ? <button type="button" className="send stopbtn" onClick={stop} aria-label="Stop answering"><Square size={13} fill="currentColor" /></button> : <button className="send" disabled={!input.trim()} aria-label="Send"><ArrowUp size={19} /></button>}
     </form>
-    <div className="fine">General education only, not advice about your own care. Draft content pending clinician review.</div>
+    {patient && answersSoFar.length > 0 && !finish && <div className="finishrow"><button type="button" className="finishbtn" onClick={startFinish} disabled={busy}><Flag size={15} />{fin.button}</button>{fin.hint && <span className="muted">{fin.hint}</span>}</div>}
+    <div className="fine">{msgs.length > 0 && <span className="hlhint">{highlightHint(aud)} · </span>}{aud === "physician" ? "Information retrieval from the listed sources. Verify against current guidelines." : "General education only, not advice about your own care. Draft content pending clinician review."}</div>
   </div></div>);
 
   return (<div className="chatwrap">
     <div className="chathead">
-      <Link href="/setup" className="profpill" title="Edit your profile">Onconnect <span>{profile.updatedAt ? `Ages ${profile.age} · ${profile.detail}` : "Set up your profile"}</span></Link>
+      {patient ? <Link href="/setup" className="profpill" title="Edit your profile">Onconnect <span>{aud === "adult" ? "Adult patient" : profile.updatedAt ? `Ages ${profile.age} · ${profile.detail}` : "Set up your profile"}</span></Link>
+        : <span className="profpill">Onconnect <span>{aud === "physician" ? "Physician information assistant" : "For parents and caregivers"}</span></span>}
       <span className="grow" />
       {sync.configured && <Link href="/account" className="savedpill" title={sync.user ? "Conversations and adaptation history are saved to your account" : "Not signed in: this conversation is kept only in this browser"}>{sync.user ? <><Cloud size={14} />Saved</> : <><CloudOff size={14} />Not saved</>}</Link>}
       <button className={"statuspill " + (health ? (health.ok ? "ok" : "warn") : "")} onClick={checkHealth} title={health ? `${health.model || "model"}: ${health.status}. Click to re-check.` : "Checking…"}><i className="dot" />{health ? (health.ok ? "Model online" : "Offline mode") : "Checking"}</button>
       <select className="langsel" value={lang.code} onChange={e => setProfile({ ...profile, lang: e.target.value })} aria-label="Answer language">{LANGS.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}</select>
-      <button className="hbtn wrap" onClick={() => { setPost(true); setTimeout(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }), 50); }} disabled={!answersSoFar.length || checkins.some(c => c.phase === "post" && c.conv === convId)} title="Finish with a quick check-in" aria-label="Finish with a check-in"><Flag size={18} /></button>
+      <button className={"hbtn vtoggle" + (voiceMode ? " on" : "")} onClick={() => setVoiceMode(v => !v)} aria-pressed={voiceMode} title={voiceMode ? "Switch to chat" : "Voice mode: just talk"}><AudioLines size={18} /><span>Voice</span></button>
       <button className="hbtn" onClick={exportMd} disabled={!msgs.length} title="Download this conversation" aria-label="Download conversation"><Download size={18} /></button>
       <button className="hbtn" onClick={() => window.print()} disabled={!msgs.length} title="Print or save as PDF for your care team" aria-label="Print"><Printer size={18} /></button>
-      <button className={"hbtn" + (drawer ? " on" : "")} onClick={() => setDrawer(d => !d)} title="Research panel" aria-label="Research panel" aria-pressed={drawer}><PanelRight size={18} /></button></div>
+      {researchAccess && <button className={"hbtn" + (drawer ? " on" : "")} onClick={() => setDrawer(d => !d)} title="Research panel" aria-label="Research panel" aria-pressed={drawer}><PanelRight size={18} /></button>}</div>
+    <LinkBadge />
     {health && !health.ok && <div className="offline" role="status"><i />Offline mode: answers come from the built-in approved-content engine and are less flexible{lang.code !== "en" ? ", English only" : ""}.<button onClick={checkHealth}>Re-check</button></div>}
-    {items.length === 0 ? <div className="empty"><div className="col760">
-      <div className="bigmark" /><h1>What would you like to understand?</h1>
-      <p className="lede">Explanations adapted to you, with a clear record of how.</p>
+    {voiceMode ? <VoiceMode msgs={msgs} busy={busy} young={young} lang={lang} voice={voice} say={say} onAsk={t => send(t, null, null, true)} onCheck={onCheck} onExit={() => setVoiceMode(false)}
+        onFinish={patient ? () => { setVoiceMode(false); startFinish(); } : undefined} finishLabel={fin.button} />
+    : items.length === 0 ? <div className="empty"><div className="col760">
+      <div className="bigmark" /><h1>{young ? "Hi! What do you want to know?" : aud === "parent" ? "Ask about your child's care" : aud === "physician" ? "Find and summarize information" : "What would you like to understand?"}</h1>
+      <p className="lede">{young ? "You can talk to me or type." : aud === "physician" ? "Answers drawn from the approved content and verified sources, with citations." : aud === "parent" ? "Clear, sourced information for parents and caregivers." : "Explanations adapted to you, with a clear record of how."}</p>
+      {young && <button className="talkbig" onClick={() => setVoiceMode(true)}><Mic size={40} /><span>Tap to talk</span></button>}
       {needPre && <CheckInCard phase="pre" measures={PRE_MEASURES} who={who} conv={convId} msgId={null} onDone={c => { saveCheckin(c); if (!c.conv) setPendingPre(c.id); }} onSkip={() => skip(`pre:${convId ?? "new"}`)} />}
       {composerEl}
-      <div className="sugg">{SUGGEST.map(([t, I]) => <button key={t} onClick={() => send(t)}><I size={16} />{t}</button>)}</div>
-      <p className="hint">Press <kbd>/</kbd> to start typing · <kbd>Esc</kbd> stops an answer · select any word to look it up</p></div></div> : <>
+      <div className="sugg">{SUGGEST[young ? "young" : aud === "adult" || aud === "parent" || aud === "physician" ? aud : "child"].map(([t, I]) => <button key={t} onClick={() => send(t)}><I size={16} />{t}</button>)}</div>
+      {!young && <p className="hint">{highlightHint(aud)} · Press <kbd>/</kbd> to type · <kbd>Esc</kbd> stops an answer</p>}</div></div> : <>
     <div className="scroll" ref={scroller} onMouseUp={onSel} onScroll={() => { const el = scroller.current!; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; setAway(a => { const v = !stick.current; return v === a ? a : v; }); }}><div className="col760">
       {items.map(m => m.role === "user" ? <div key={m.id} className="umsg"><div>{m.text}</div></div> : (
         <div key={m.id} className={"bmsg" + (m.id === sel && drawer ? " sel" : "")}>
@@ -207,12 +261,12 @@ export default function Chat() {
               : <Bubble text={m.id === live?.id ? live.text : m.text} animate={m.id === live?.id} rtl={langOf(m.reply?.lang).rtl ?? false} onTick={toBottom} onCaughtUp={() => { if (!live?.committed) return false; finished(m as Msg); return true; }} />}
             {m.stopped && <div className="muted" style={{ marginTop: 6, fontSize: "var(--t1)" }}>Stopped</div>}
             {m.reply && m.id !== live?.id && <>
-              <AdaptLine events={m.reply.events ?? []} statusOf={statusOf} onUndo={id => undo(id, m.id)} />
-              <TeachBack reply={m.reply} done={m.check} onAnswer={c => onCheck(m as Msg, c)} />
+              {patient && <AdaptLine events={m.reply.events ?? []} statusOf={statusOf} onUndo={id => undo(id, m.id)} />}
+              {patient && <TeachBack reply={m.reply} done={m.check} onAnswer={c => onCheck(m as Msg, c)} />}
               {turnFor(m as Msg) > 0 && <CheckInCard phase="turn" measures={turnMeasures(turnFor(m as Msg) / 2)} who={who} conv={convId} msgId={m.id} onDone={saveCheckin} onSkip={() => skip(`turn:${m.id}`)} />}
               {m.id === lastBot?.id && due && <RetentionCard q={due.q} options={due.options} onAnswer={c => answerRetention(due.id, c)} onSkip={() => skip(`ret:${due.id}`)} />}
-              <AnswerDiagram reply={m.reply} />
-              <CareQuestions reply={m.reply} />
+              <AnswerDiagram reply={m.reply} auto={patient && m.id === lastBot?.id} age={profile.age} role={profile.role} />
+              {aud !== "physician" && <CareQuestions reply={m.reply} />}
               <Citations reply={m.reply} />
               {m.reply.topicId && <div className="src"><ShieldCheck size={13} />{m.reply.source}</div>}
               <details><summary>Why this explanation?</summary>
@@ -227,7 +281,7 @@ export default function Chat() {
                 <button title="Not helpful" aria-label="Not helpful" className={m.feedback === "down" ? "on" : ""} onClick={() => fb(m.id, "down")}><ThumbsDown size={16} /></button>
                 <button title="Save" aria-label="Save" className={marks.some(b => b.id === m.id) ? "on" : ""} onClick={() => save(m)}>{marks.some(b => b.id === m.id) ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}</button>
                 {m.id === lastBot?.id && <button title="Answer again" aria-label="Regenerate" onClick={() => regen(m)}><RotateCw size={16} /></button>}
-                <button title="Research panel" aria-label="Research panel" onClick={() => { setSel(m.id); setDrawer(true); }}><Info size={16} /></button>
+                {researchAccess && <button title="Research panel" aria-label="Research panel" onClick={() => { setSel(m.id); setDrawer(true); }}><Info size={16} /></button>}
                 <span className="sep" />
                 <button className="pillbtn" onClick={() => { fb(m.id, "simpler"); send("Can you explain that more simply?", "SIMPLER"); }}>Simpler</button>
                 <button className="pillbtn" onClick={() => { fb(m.id, "detail"); send("Can you give more detail?", "MORE_DETAIL"); }}>More detail</button>
@@ -235,6 +289,7 @@ export default function Chat() {
               </div></>}
             {m.stopped && !m.reply && m.id !== live?.id && m.id === lastBot?.id && <div className="acts last"><button onClick={() => { const u = [...msgs].reverse().find(x => x.role === "user"); if (u) { removeMsg(m.id); send(u.text); } }}><RotateCw size={14} /> Try again</button></div>}
           </div></div>))}
+      {finish && patient && finishEl}
       {post && <CheckInCard phase="post" measures={MEASURES.map(d => d.id)} who={who} conv={convId} msgId={null} onDone={c => { saveCheckin(c); setPost(false); }} onSkip={() => setPost(false)} />}
       {!busy && follow.length > 0 && <div className="follow">{follow.map(f => <button key={f} onClick={() => send(f)}><CornerDownRight size={15} />{f}</button>)}</div>}
     </div></div>
@@ -245,7 +300,7 @@ export default function Chat() {
     {pick && <div className="defpop" style={{ left: Math.max(8, Math.min(pick.x - 130, innerWidth - 270)), top: Math.max(8, pick.y - 12), transform: "translateY(-100%)" }} onMouseDown={e => e.preventDefault()}>
       {def ? <><b>{def.term}</b><p>{def.simple}</p><div className="muted">{def.example}</div></> : <p style={{ margin: 0 }}>“{pick.text}” isn't in the word list.</p>}
       <div className="row"><button className="btn sm" onClick={() => { send(`What does ${pick.text} mean?`); setPick(null); }}>Ask Onconnect</button><button className="btn alt sm" onClick={() => setPick(null)}>Close</button></div></div>}
-    <aside className={"drawer" + (drawer ? " open" : "")} aria-label="Research panel">
+    {researchAccess && <aside className={"drawer" + (drawer ? " open" : "")} aria-label="Research panel">
       <div className="drawerhead"><div><div className="eyebrow" style={{ marginBottom: 4 }}>Research panel</div><h2 style={{ margin: 0 }}>How this was made</h2></div><button className="ib" onClick={() => setDrawer(false)} aria-label="Close"><X size={16} /></button></div>
       <div className="tabs" role="tablist">{([["answer", "Message report"], ["memory", "Memory"], ["trace", "Algorithm"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "memory" ? <MemoryPanel memory={memory} setMemory={setMemory} profile={profile} conv={active?.id ?? null} compact onChange={(k, d) => record(k, { conversationId: active?.id, ...d })} />
@@ -253,6 +308,6 @@ export default function Chat() {
         : tab === "answer" ? <MessageReport reply={rep} msg={msgs.find(m => m.reply === rep)} next={msgs[msgs.findIndex(m => m.reply === rep) + 2]} profile={profile} question={(() => { const i = msgs.findIndex(m => m.reply === rep); return [...msgs.slice(0, Math.max(0, i))].reverse().find(m => m.role === "user")?.text ?? ""; })()} />
         : <><ol className="trace">{rep.trace?.map(t => <li key={t.n} className={t.status}><b>{t.n}. {t.name}</b>{t.component && <em>{t.component}</em>}<span>{t.result}</span></li>)}</ol>
           {!rep.trace?.length && <p className="muted">This answer was saved before traces existed.</p>}<p className="muted">Each step is a component of the central engine. <Link href="/method">Method</Link></p></>}
-    </aside>
+    </aside>}
   </div>);
 }

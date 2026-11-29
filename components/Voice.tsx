@@ -63,7 +63,8 @@ function toWav16k(chunksIn: Float32Array[], rate: number): Uint8Array {
   return wav(new Uint8Array(pcm.buffer), 16000);
 }
 
-export function useDictation(onText: (text: string, note?: string) => void, lang = "en") {
+/** Dictation. With autoStop (voice mode), recording ends by itself after about 1.3 s of quiet once the person has spoken. */
+export function useDictation(onText: (text: string, note?: string) => void, lang = "en", opts: { autoStop?: boolean } = {}) {
   const [state, setState] = useState<"idle" | "recording" | "working">("idle"); const [level, setLevel] = useState(0); const [secs, setSecs] = useState(0);
   const rec = useRef<{ ctx: AudioContext; stream: MediaStream; node: ScriptProcessorNode; buf: Float32Array[]; t0: number; timer: number } | null>(null);
   const finish = useCallback(async () => {
@@ -84,14 +85,17 @@ export function useDictation(onText: (text: string, note?: string) => void, lang
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
       const ctx = new AudioContext(); const src = ctx.createMediaStreamSource(stream); const node = ctx.createScriptProcessor(4096, 1, 1); const buf: Float32Array[] = [];
-      node.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); buf.push(new Float32Array(d)); let p = 0; for (let i = 0; i < d.length; i += 64) p = Math.max(p, Math.abs(d[i])); setLevel(Math.min(1, p * 2.2)); };
+      let spoke = false, quietSince = 0; const auto = !!opts.autoStop;
+      node.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); buf.push(new Float32Array(d)); let p = 0; for (let i = 0; i < d.length; i += 64) p = Math.max(p, Math.abs(d[i])); const lv = Math.min(1, p * 2.2); setLevel(lv);
+        if (auto) { const now = Date.now(); if (lv > 0.12) { spoke = true; quietSince = 0; } else if (spoke) { quietSince ||= now; if (now - quietSince > 1300) { spoke = false; setTimeout(() => finish(), 0); } } } };
       src.connect(node); node.connect(ctx.destination);
       const t0 = Date.now(); const timer = window.setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); setSecs(s); if (s >= 60) finish(); }, 250);
       rec.current = { ctx, stream, node, buf, t0, timer }; setSecs(0); setState("recording");
     } catch { onText("", "Microphone permission is needed for voice typing."); }
   }, [finish, onText]);
   useEffect(() => () => { const r = rec.current; if (r) { clearInterval(r.timer); r.stream.getTracks().forEach(t => t.stop()); r.ctx.close().catch(() => {}); } }, []);
-  return { state, level, secs, toggle: start };
+  const cancel = useCallback(() => { const r = rec.current; if (!r) return; rec.current = null; clearInterval(r.timer); r.node.disconnect(); r.stream.getTracks().forEach(t => t.stop()); r.ctx.close().catch(() => {}); setLevel(0); setState("idle"); }, []);
+  return { state, level, secs, toggle: start, cancel };
 }
 
 /** Voice choice, speed and auto-read, with a preview. Saved on this device. */

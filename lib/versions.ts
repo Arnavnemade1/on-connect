@@ -4,9 +4,9 @@ import { POLICY_VERSION } from "./memory";
 import { KB_VERSION, RETRIEVAL_VERSION } from "./sources";
 import { GUIDELINE_VERSION } from "./guidelines";
 
-export const PROMPT_VERSION = "adaptive-v0.8";
+export const PROMPT_VERSION = "adaptive-v0.9";
 export const VERSIONS = {
-  system: "onconnect-0.8.0",
+  system: "onconnect-0.9.0",
   orchestration: "orchestrator-0.6",
   prompt: PROMPT_VERSION,
   adaptationPolicy: POLICY_VERSION,
@@ -20,10 +20,11 @@ export const VERSIONS = {
   measurement: "metrics-2.0",
   guidelines: GUIDELINE_VERSION,
   privacy: "deidentify-1.0",
-  voice: "voice-1.0",
+  voice: "voice-1.1",
+  accounts: "accounts-2.0",
 } as const;
 export type Versions = typeof VERSIONS;
-export const VERSION_LABEL: Record<keyof Versions, string> = { system: "System", orchestration: "Orchestration", prompt: "System instructions", adaptationPolicy: "Adaptation policy", developmentalPolicy: "Developmental policy", linguisticPolicy: "Linguistic policy", psychologicalPolicy: "Psychological policy", retrieval: "Retrieval configuration", knowledgeBase: "Knowledge base", safetyPolicy: "Safety policy", memorySchema: "Memory schema", measurement: "Measurement definitions" , guidelines: "Communication guidelines", privacy: "Privacy filter", voice: "Voice" };
+export const VERSION_LABEL: Record<keyof Versions, string> = { system: "System", orchestration: "Orchestration", prompt: "System instructions", adaptationPolicy: "Adaptation policy", developmentalPolicy: "Developmental policy", linguisticPolicy: "Linguistic policy", psychologicalPolicy: "Psychological policy", retrieval: "Retrieval configuration", knowledgeBase: "Knowledge base", safetyPolicy: "Safety policy", memorySchema: "Memory schema", measurement: "Measurement definitions" , guidelines: "Communication guidelines", privacy: "Privacy filter", voice: "Voice", accounts: "Accounts and roles" };
 
 export interface Change { id: string; date: string; component: string; prev: string; next: string; by: string; reason: string; expected: string; tests: string; validation: "Untested" | "Unit-tested" | "Evaluated offline" | "Awaiting prospective evaluation"; deployment: "Development" | "Research environment" | "Production prototype"; rollback: string; }
 export const CHANGELOG: Change[] = [
@@ -34,6 +35,7 @@ export const CHANGELOG: Change[] = [
   { id: "ALG-005", date: "2026-11-27", component: "Developmental Adaptation Engine", prev: "developmental-1.0 (4 profiles)", next: "developmental-2.0 (5 profiles)", by: "Project developer", reason: "Spec 4.1 requires five profiles: 3–5, 6–8, 9–12, 13–15, 16–18.", expected: "Ages 3–5 get shorter, more concrete answers; older bands align with the spec.", tests: "Engine tests across all five profiles; saved-data migration test", validation: "Unit-tested", deployment: "Research environment", rollback: "29ac2d1" },
   { id: "ALG-006", date: "2026-11-27", component: "Adaptation policy and memory", prev: "memory-1 (three numbers)", next: `${POLICY_VERSION}, memory-3`, by: "Project developer", reason: "Spec 8.2–8.3 and 22.2: a named parameter registry, events with reasons and scope, records with source, confidence, status and expiry, and reversal.", expected: "Every change is traceable and reversible; one-off requests stop becoming permanent.", tests: "Policy, reversal, expiry and correction tests", validation: "Unit-tested", deployment: "Research environment", rollback: "29ac2d1" },
   { id: "ALG-007", date: "2026-11-27", component: "Psychological Communication Engine", prev: "distress redirect only", next: "psychological-1.0", by: "Project developer", reason: "Spec Part V: respond to stated fear, confusion, frustration, sadness, curiosity, embarrassment and uncertainty, and respect “I don't want to talk about it”.", expected: "Stated feelings are acknowledged; no unrequested emotional questioning.", tests: "Emotion detection and strategy tests", validation: "Awaiting prospective evaluation", deployment: "Research environment", rollback: "29ac2d1" },
+  { id: "ALG-009", date: "2026-11-28", component: "Audience router and accounts", prev: "child and caregiver modes", next: "accounts-2.0, adaptive-v0.9", by: "Project developer", reason: "Separate interfaces for child patients, adult patients, parents, physicians and research teams; adults get plain adult language with psychological adaptation and no child developmental matrix; parents and physicians get informational answers without quizzes or adaptive memory; voice mode asks for short spoken answers.", expected: "Each reader gets the register and features that fit them.", tests: "tests/roles.test.ts (audience routing, prompts, attachments, care context)", validation: "Unit-tested", deployment: "Research environment", rollback: "72d76db" },
   { id: "ALG-008", date: "2026-11-27", component: "Retrieval and citations", prev: "draft content only", next: `${RETRIEVAL_VERSION}, ${KB_VERSION}`, by: "Project developer", reason: "Spec 21.7 and 22.4: cite verified sources per claim and check that citations match source text.", expected: "Most factual sentences carry a citation that matches a stored passage.", tests: "Citation checker tests; link check script", validation: "Unit-tested", deployment: "Research environment", rollback: "29ac2d1" },
 ];
 

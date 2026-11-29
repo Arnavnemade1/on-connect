@@ -2,7 +2,8 @@
 export const MODEL = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
 const BASE = () => process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com/v1beta";
 
-export interface Turn { role: "user" | "model"; text: string; }
+/** A turn. `parts` carries uploaded images or PDFs (OpenRouter only; Gemini receives the text). */
+export interface Turn { role: "user" | "model"; text: string; parts?: ({ type: "image"; url: string } | { type: "file"; name: string; url: string })[]; }
 const toContents = (turns: Turn[]) => turns.map(t => ({ role: t.role, parts: [{ text: t.text }] }));
 const headers = (key: string) => ({ "x-goog-api-key": key, "content-type": "application/json" });
 const body = (system: string, turns: Turn[], maxOutputTokens: number) => JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: toContents(turns), generationConfig: { maxOutputTokens } });

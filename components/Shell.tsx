@@ -4,27 +4,49 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Activity, Bone, BookOpen, Bookmark, Calculator, ChartLine, ChevronDown, ChevronsLeft, Cloud, History, Award, Grid3x3, Layers, ChevronsRight, CircleHelp, ClipboardCheck, FileText, FlaskConical, GitCompare, HeartPulse, LayoutDashboard, Library, Lock, Menu, MessageSquarePlus, Microscope, Palette, PenLine, Plus, ScrollText, Search, ShieldCheck, Stethoscope, Check, UserRound, Users, X, Sigma, type LucideIcon } from "lucide-react";
 import { useChat } from "@/lib/chat";
-import { useAccount } from "@/lib/account";
+import { readGuestResearch, useAccount } from "@/lib/account";
 import { useProfile } from "@/lib/store";
+import { formatId, type Mode } from "@/lib/roles";
 import { THEMES, readTheme, resolveTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 
-const GROUPS: [string, [string, string, LucideIcon][]][] = [
-  ["Learn", [["/dashboard", "Dashboard", LayoutDashboard], ["/procedures", "Procedure explorer", Stethoscope], ["/anatomy", "Anatomy", Bone], ["/words", "Medical words", BookOpen]]],
-  ["Support", [["/parent", "Parent page", Users], ["/feelings", "My feelings", HeartPulse], ["/questions", "My questions", CircleHelp], ["/family", "Family & school", Users]]],
-  ["Research", [["/study", "Comprehension study", FlaskConical], ["/protocol", "Protocol & power", Calculator], ["/eval", "Evaluation harness", Activity], ["/analysis", "Data analysis", Sigma], ["/research", "Research dashboard", ChartLine], ["/compare", "Compare ages", GitCompare], ["/literature", "Evidence", Library], ["/log", "Audit log", ScrollText], ["/clinician", "Clinician review", ClipboardCheck], ["/method", "Method", Microscope], ["/paper", "Paper draft", PenLine], ["/isef", "Science fair hub", Award], ["/guidelines", "Guideline matrix", Grid3x3], ["/algorithm", "Algorithm", Layers], ["/admin", "Research admin", ShieldCheck]]],
-  ["You", [["/report", "Session report", FileText], ["/library", "Saved", Bookmark], ["/setup", "My profile", UserRound], ["/history", "Conversation history", History], ["/account", "Account & research", Cloud], ["/privacy", "Privacy & data", Lock]]],
-];
+type Group = [string, [string, string, LucideIcon][]];
+const LEARN: Group = ["Learn", [["/procedures", "Procedure explorer", Stethoscope], ["/anatomy", "Anatomy", Bone], ["/words", "Medical words", BookOpen]]];
+const RESEARCH_PATHS = ["/simulate", "/research", "/report", "/study", "/protocol", "/eval", "/analysis", "/compare", "/log", "/method", "/paper", "/isef", "/algorithm"];
+const RESEARCH: Group = ["Research", [["/admin", "Research dashboard", ShieldCheck], ["/simulate", "Simulate a patient", FlaskConical], ["/research", "Live results", ChartLine], ["/report", "Session report", FileText], ["/study", "Comprehension study", FlaskConical], ["/protocol", "Protocol & power", Calculator], ["/eval", "Evaluation harness", Activity], ["/analysis", "Data analysis", Sigma], ["/compare", "Compare ages", GitCompare], ["/literature", "Evidence", Library], ["/log", "Audit log", ScrollText], ["/clinician", "Clinician review", ClipboardCheck], ["/method", "Method", Microscope], ["/paper", "Paper draft", PenLine], ["/isef", "Science fair hub", Award], ["/guidelines", "Guideline matrix", Grid3x3], ["/algorithm", "Algorithm", Layers]]];
+const ACCOUNT: [string, string, LucideIcon] = ["/account", "Account", Cloud];
+const PRIVACY: [string, string, LucideIcon] = ["/privacy", "Privacy & data", Lock];
+/** Each kind of account sees its own interface. Research pages are only for the research team (and guests trying the prototype). */
+const NAV: Record<Mode | "guest", Group[]> = {
+  child: [["Me", [["/dashboard", "My dashboard", LayoutDashboard], ["/questions", "My questions", CircleHelp], ["/feelings", "My feelings", HeartPulse], ["/setup", "My profile", UserRound]]], LEARN, ["More", [["/library", "Saved", Bookmark], ["/history", "Chat history", History], ["/family", "Family & school", Users], ACCOUNT, PRIVACY]]],
+  adult: [["Me", [["/dashboard", "My dashboard", LayoutDashboard], ["/questions", "My questions", CircleHelp], ["/feelings", "How I'm feeling", HeartPulse], ["/setup", "My profile", UserRound]]], LEARN, ["More", [["/library", "Saved", Bookmark], ["/history", "Chat history", History], ACCOUNT, PRIVACY]]],
+  parent: [["Family", [["/parent", "Parent dashboard", Users], ["/family", "Family & school", Users]]], LEARN, ["More", [["/library", "Saved", Bookmark], ACCOUNT, PRIVACY]]],
+  physician: [["Patients", [["/physician", "My patients", Users], ["/physician/questions", "Patient questions", CircleHelp]]], LEARN, ["Evidence", [["/guidelines", "Guideline matrix", Grid3x3], ["/literature", "Evidence", Library], ["/clinician", "Content review", ClipboardCheck]]], ["More", [ACCOUNT, PRIVACY]]],
+  researcher: [RESEARCH, LEARN, ["More", [ACCOUNT, PRIVACY]]],
+  admin: [RESEARCH, ["Admin", [["/admin/approvals", "Approve accounts", ShieldCheck]]], LEARN, ["More", [ACCOUNT, PRIVACY]]],
+  guest: [["Me", [["/dashboard", "Dashboard", LayoutDashboard], ["/questions", "My questions", CircleHelp], ["/feelings", "My feelings", HeartPulse], ["/setup", "My profile", UserRound]]], LEARN, ["Family", [["/parent", "Parent page", Users], ["/family", "Family & school", Users]]], RESEARCH, ["More", [["/library", "Saved", Bookmark], ["/history", "Chat history", History], ACCOUNT, PRIVACY]]],
+};
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(); const router = useRouter(); const { convos, activeId, select, newChat, remove } = useChat();
   const [theme, setTheme] = useState<ThemeChoice>("system"); const [tmenu, setTmenu] = useState(false); const [size, setSize] = useState(100); const [rail, setRail] = useState(false);
   const [shut, setShut] = useState<Record<string, boolean>>({}); const [pal, setPal] = useState(false); const [q, setQ] = useState(""); const [side, setSide] = useState(false); const [find, setFind] = useState("");
-  const isChat = path === "/chat"; const acct = useAccount(); const [profile] = useProfile(); const [showResearch, setShowResearch] = useState(true);
-  useEffect(() => { try { setShowResearch(localStorage.getItem("onc.research") !== "0"); } catch {} }, [path]);
-  // Children never see research tools; parents see a Parent page; researchers see everything. Guests running the prototype keep research tools unless hidden in their profile.
-  const research = acct.mode === "researcher" || (!acct.signedIn && showResearch);
-  const groups = GROUPS.filter(([g]) => g !== "Research" || research).map(([g, links]) => [g, links.filter(([h]) => h !== "/parent" || acct.mode !== "child" || !acct.signedIn).filter(([h]) => h !== "/admin" || acct.mode === "researcher" || !acct.signedIn)] as typeof GROUPS[number]);
-  useEffect(() => { const el = document.documentElement; el.dataset.mode = acct.mode; if (acct.mode === "child" && (profile.age === "3-5" || profile.age === "6-8")) el.dataset.young = "1"; else delete el.dataset.young; }, [acct.mode, profile.age]);
+  const isChat = path === "/chat"; const acct = useAccount(); const [profile, setProfile] = useProfile(); const [showResearch, setShowResearch] = useState(true);
+  useEffect(() => { setShowResearch(readGuestResearch()); }, [path]);
+  // Signed in: the interface for the account type. Guests trying the prototype see everything unless they hide research tools.
+  const navKey: Mode | "guest" = acct.signedIn ? acct.mode : "guest";
+  const locked = RESEARCH_PATHS.some(h => path === h || path.startsWith(h + "/")) && !(acct.researcher || (!acct.signedIn && showResearch)) && (acct.loaded || !acct.signedIn);
+  const groups = NAV[navKey].filter(([g]) => g !== "Research" || navKey !== "guest" || showResearch);
+  const young = (acct.mode === "child" || !acct.signedIn) && (profile.age === "3-5" || profile.age === "6-8");
+  useEffect(() => { const el = document.documentElement; el.dataset.mode = acct.mode; el.dataset.age = acct.mode === "child" ? profile.age : acct.mode; if (young) el.dataset.young = "1"; else delete el.dataset.young; }, [acct.mode, profile.age, young]);
+  // Keep the local profile's role in step with the account, so chat and pages adapt to who is signed in.
+  useEffect(() => {
+    if (!acct.signedIn || !acct.loaded) return;
+    const want = acct.mode === "adult" ? "adult" : acct.mode === "parent" ? "caregiver" : acct.mode === "physician" ? "physician" : acct.mode === "child" ? (profile.role === "together" ? "together" : "child") : null;
+    // The account's age band wins the first time someone signs in on this device; after that, their own profile edits do.
+    let first = false; try { const k = `onc.agesync.${acct.user?.id}`; first = !localStorage.getItem(k); if (first) localStorage.setItem(k, "1"); } catch { /* storage blocked */ }
+    const age = acct.mode === "child" && acct.row?.age_band && (first || !profile.updatedAt) ? acct.row.age_band : null;
+    if ((want && want !== profile.role) || (age && age !== profile.age)) setProfile(p => ({ ...p, ...(want ? { role: want as typeof p.role } : {}), ...(age ? { age: age as typeof p.age } : {}) }));
+  }, [acct.signedIn, acct.loaded, acct.mode, acct.row, profile.role, profile.age, profile.updatedAt, setProfile]);
   useEffect(() => { try { setTheme(readTheme()); setSize(Number(localStorage.getItem("onc.size")) || 100); setRail(localStorage.getItem("onc.rail") === "1"); } catch {} }, []);
   useEffect(() => {
     const apply = () => { document.documentElement.dataset.theme = path === "/" || path.startsWith("/admin") ? "night" : resolveTheme(theme); }; apply();
@@ -66,13 +88,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className={"tsw " + t.id} aria-hidden /><span><b>{t.label}</b><em>{t.hint}</em></span>{theme === t.id && <Check size={14} />}</button>)}</div>}</div>
         <button className="ib lbl" onClick={() => setSize(s => Math.max(85, s - 10))} aria-label="Smaller text">A−</button>
         <button className="ib lbl" onClick={() => setSize(s => Math.min(135, s + 10))} aria-label="Larger text">A+</button>
-        <span className="lbl grow" /><span className="tag lbl" title="Not a medical device. Draft content.">prototype</span>
+        <span className="lbl grow" />{acct.publicId ? <Link href="/account" className="idchip lbl" title="Your ID. Share it with your parent or care team to connect.">ID {formatId(acct.publicId)}</Link> : <span className="tag lbl" title="Not a medical device. Draft content.">prototype</span>}
       </div>
     </aside>
     {side && <div className="scrim" onClick={() => setSide(false)} />}
     <div className="mainpane" id="main" tabIndex={-1}>
       <div className="topbar"><button className="ib" onClick={() => setSide(true)} aria-label="Open menu"><Menu size={18} /></button><Link href="/" className="logo"><span className="mark"><i /></span>Onconnect</Link><span className="grow" /><button className="ib" onClick={startChat} aria-label="New chat"><Plus size={18} /></button></div>
-      {isChat ? children : <div className="page"><div className="pagein">{children}</div><footer className="foot">Onconnect is a research prototype for general education. It does not replace your doctors, nurses, or other healthcare professionals. Content is draft and pending clinician review. Data stays in this browser.</footer></div>}
+      {isChat ? children : <div className="page"><div className="pagein">{locked ? <div className="card"><div className="eyebrow">Research team only</div><h1>This page is for the research team</h1><p>Research reports, logs and analyses are only shown to approved research team accounts.</p><Link className="btn" href="/dashboard">Back to my dashboard</Link></div> : children}</div><footer className="foot">Onconnect is a research prototype for general education. It does not replace your doctors, nurses, or other healthcare professionals. Content is draft and pending clinician review. {acct.signedIn ? "Your data is saved to your account." : "Data stays in this browser."}</footer></div>}
     </div>
     {pal && <div className="overlay" onClick={() => setPal(false)}><div className="pal" role="dialog" aria-label="Jump to" onClick={e => e.stopPropagation()}>
       <div className="palin"><Search size={16} /><input autoFocus type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Jump to a page…" aria-label="Jump to" onKeyDown={e => { if (e.key === "Enter" && items[0]) go(items[0][0]); }} /></div>

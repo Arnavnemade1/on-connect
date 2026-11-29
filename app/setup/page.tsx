@@ -11,6 +11,25 @@ import { LEVELS, PROFILES, TOPICS } from "@/lib/content";
 import { CARE_STAGES, DEFAULT_PROFILE, type Profile } from "@/lib/engine";
 import { LANGS } from "@/lib/langs";
 import MemoryPanel from "@/components/MemoryPanel";
+import { useAccount } from "@/lib/account";
+import { supabase } from "@/lib/supabase/client";
+import { Lock, Stethoscope } from "lucide-react";
+
+// Simpler words for ages 3–8; the same choices underneath.
+const KID_STAGE: Record<string, string> = { newly_diagnosed: "I just found out I'm sick", testing: "Getting tests", imaging: "Getting pictures of inside my body", pre_procedure: "Getting ready for a procedure", procedure: "Having a procedure", post_procedure: "Getting better after a procedure", treatment: "Getting treatment or medicine", hospital: "Staying in the hospital", follow_up: "Check-up visits" };
+const KID_CONCERNS: [string, string][] = [["I don't know what will happen", "I don't know what will happen"], ["I'm confused about medical words", "Doctor words are confusing"], ["I'm worried about pain or discomfort", "I'm worried it will hurt"], ["I'm worried about missing school", "I miss school"], ["I have questions I don't know how to ask", "I have questions"]];
+const KID_STATEMENTS = ["I want things explained in really simple words.", "I want to know exactly what will happen.", "I like examples.", "I prefer short explanations."];
+const KID_LABEL: Record<string, string> = { "I want things explained in really simple words.": "Use really easy words", "I want to know exactly what will happen.": "Tell me every step", "I like examples.": "Give me examples", "I prefer short explanations.": "Keep it short" };
+
+/** Context a physician or parent added. The patient can read it here but cannot change it. */
+function CareContextCard() {
+  const acct = useAccount(); const [rows, setRows] = useState<{ kind: string; diagnosis: string | null; body: string; updated_at: string }[]>([]);
+  useEffect(() => { const sb = supabase(); if (!sb || !acct.user) return; sb.from("patient_context").select("kind,diagnosis,body,updated_at").eq("patient_id", acct.user.id).then(({ data }) => setRows(data ?? [])); }, [acct.user]);
+  if (!rows.length) return null;
+  return (<div className="card ctxcard"><div className="eyebrow"><Stethoscope size={13} /> From your care team</div>
+    {rows.map((r, i) => <div key={i} className="ctxother"><b>{r.kind === "physician" ? "Physician context" : "Parent context"}</b>{r.diagnosis && <span> · {r.diagnosis}</span>}<p>{r.body}</p><span className="muted">Updated {new Date(r.updated_at).toLocaleDateString()}</span></div>)}
+    <p className="muted"><Lock size={12} /> Only your {rows.some(r => r.kind === "physician") ? "physician" : "parent"} can change this. It helps answers fit your situation.</p></div>);
+}
 
 const CONCERNS = ["I don't know what will happen", "I'm confused about medical words", "I'm worried about pain or discomfort", "I'm worried about missing school", "I have questions I don't know how to ask"];
 const FORMATS: [Profile["format"][number], string][] = [["steps", "Step by step"], ["examples", "Give me examples"], ["define", "Explain medical words"], ["check", "Check that I understand"]];
@@ -31,8 +50,8 @@ const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") || "none" : typeof
 
 /** Guests running the prototype see the research tools in the menu; this hides them (signed-in child accounts never see them). */
 function ResearchToggle() {
-  const [on, setOn] = useState(true); useEffect(() => { try { setOn(localStorage.getItem("onc.research") !== "0"); } catch {} }, []);
-  return <label className="inline" style={{ marginTop: 20 }}><input type="checkbox" checked={on} onChange={e => { setOn(e.target.checked); try { localStorage.setItem("onc.research", e.target.checked ? "1" : "0"); } catch {} }} /> Show research tools in the menu</label>;
+  const [on, setOn] = useState(false); useEffect(() => { try { setOn(localStorage.getItem("onc.research") === "1"); } catch {} }, []);
+  return <label className="inline" style={{ marginTop: 20 }}><input type="checkbox" checked={on} onChange={e => { setOn(e.target.checked); try { localStorage.setItem("onc.research", e.target.checked ? "1" : "0"); } catch {} }} /> Demonstrating the research prototype? Show research tools (guests only; signed-in research team accounts always see them)</label>;
 }
 
 export default function Setup() {
@@ -42,7 +61,7 @@ export default function Setup() {
   const router = useRouter();
   const toggle = <T,>(arr: T[] = [], v: T) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
   const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) => <button type="button" className={"chip" + (on ? " on" : "")} aria-pressed={on} onClick={onClick}>{children}</button>;
-  const steps = 6;
+  const steps = 6; const acct = useAccount(); const adult = acct.mode === "adult" || p.role === "adult"; const kid = !adult && (p.age === "3-5" || p.age === "6-8");
   const save = () => {
     const next = { ...p, updatedAt: new Date().toISOString() };
     const changes = FIELDS.filter(([k]) => JSON.stringify(saved[k] ?? "") !== JSON.stringify(next[k] ?? "")).map(([k, l]) => `${l}: ${show(saved[k])} → ${show(next[k])}`);
@@ -50,39 +69,39 @@ export default function Setup() {
     setSaved(next); router.push("/chat");
   };
   return (<>
-    <div className="eyebrow">Your profile</div><h1>How Onconnect should talk with you</h1>
-    <p>Everything here is optional and you can change it any time. Start with a little, and add more when it helps.</p>
+    <div className="eyebrow">Your profile</div><h1>{kid ? "Tell me about you" : "How Onconnect should talk with you"}</h1>
+    <p>{kid ? "You can skip anything. You can change it later." : "Everything here is optional and you can change it any time. Start with a little, and add more when it helps."}</p>
+    <CareContextCard />
     <div className="card">
       <div className="progress"><i style={{ width: `${((step + 1) / steps) * 100}%` }} /></div>
       <p className="muted">Step {step + 1} of {steps}</p>
       {step === 0 && <><h2>About you</h2>
-        <label>Who is using Onconnect?</label>
-        <div className="chips">{([["child", "I'm the patient"], ["caregiver", "I'm a parent or caregiver"], ["together", "We're using it together"]] as const).map(([v, l]) => <Chip key={v} on={p.role === v} onClick={() => setP({ ...p, role: v })}>{l}</Chip>)}</div>
-        <p className="muted">We never ask for your name, birthday or address, and we remove them if you type them in a message.</p>
-        <label>Age range</label><div className="chips">{LEVELS.map(a => <Chip key={a} on={p.age === a} onClick={() => setP({ ...p, age: a })}>{a} <span className="muted">{PROFILES[a]}</span></Chip>)}</div>
-        <p className="muted">Age sets a starting point for how things are explained. It is never treated as a measure of what someone understands.</p>
-        <label>Language for answers</label><div className="chips">{LANGS.map(l => <Chip key={l.code} on={(p.lang ?? "en") === l.code} onClick={() => setP({ ...p, lang: l.code })}>{l.native}</Chip>)}</div>
-        <p className="muted">Non-English answers are written by the AI model and have not been checked by a medical translator.</p>
-        {p.role !== "caregiver" && <><label>Should a parent or caregiver be part of explanations?</label><div className="chips">{([["yes", "Yes"], ["sometimes", "Sometimes"], ["no", "Not usually"]] as const).map(([v, l]) => <Chip key={v} on={p.caregiver === v} onClick={() => setP({ ...p, caregiver: p.caregiver === v ? "" : v })}>{l}</Chip>)}</div></>}
-        <label htmlFor="acc">Anything that makes reading or listening easier? <span className="muted">(optional)</span></label><input id="acc" type="text" maxLength={400} value={p.accessibility ?? ""} onChange={e => setP({ ...p, accessibility: e.target.value })} placeholder="For example: larger text, short paragraphs, read aloud" /></>}
-      {step === 1 && <><h2>Medical situation <span className="muted">(optional)</span></h2>
-        <p className="muted">Only share what you want to. Onconnect treats everything here as information you gave it, not as a verified medical record, and never assumes it is correct.</p>
-        <label>Where are you in the journey?</label><div className="chips">{CARE_STAGES.map(([v, l]) => <Chip key={v} on={p.stage === v} onClick={() => setP({ ...p, stage: p.stage === v ? "" : v })}>{l}</Chip>)}</div>
-        <label>Procedures you are preparing for or have had</label><div className="chips">{PROCS.map(id => <Chip key={id} on={(p.procedures ?? []).includes(id)} onClick={() => setP({ ...p, procedures: toggle(p.procedures, id) })}>{TOPICS.find(t => t.id === id)?.title}</Chip>)}</div>
-        <label htmlFor="dx">Diagnosis, if you choose to share it</label><input id="dx" type="text" maxLength={200} value={p.diagnosis ?? ""} onChange={e => setP({ ...p, diagnosis: e.target.value })} placeholder="Optional. You never have to share this." /></>}
-      {step === 2 && <><h2>What you want to understand</h2>
+        {!adult && <><label>{kid ? "How old are you?" : "Age range"}</label><div className="chips">{LEVELS.map(a => <Chip key={a} on={p.age === a} onClick={() => setP({ ...p, age: a })}>{a} {!kid && <span className="muted">{PROFILES[a]}</span>}</Chip>)}</div>
+          {!kid && <p className="muted">Age sets a starting point for how things are explained. It is never treated as a measure of what someone understands.</p>}
+          <label className="inline"><input type="checkbox" checked={p.role === "together"} onChange={e => setP({ ...p, role: e.target.checked ? "together" : "child" })} /> {kid ? "A grown-up reads with me" : "A parent or caregiver often reads along with me"}</label></>}
+        <p className="muted">{kid ? "We never ask for your name." : "We never ask for your name, birthday or address, and we remove them if you type them in a message."}</p>
+        <label>{kid ? "What language do you want?" : "Language for answers"}</label><div className="chips">{LANGS.map(l => <Chip key={l.code} on={(p.lang ?? "en") === l.code} onClick={() => setP({ ...p, lang: l.code })}>{l.native}</Chip>)}</div>
+        {!kid && <p className="muted">Non-English answers are written by the AI model and have not been checked by a medical translator.</p>}
+        {!kid && !adult && <><label>Should a parent or caregiver be part of explanations?</label><div className="chips">{([["yes", "Yes"], ["sometimes", "Sometimes"], ["no", "Not usually"]] as const).map(([v, l]) => <Chip key={v} on={p.caregiver === v} onClick={() => setP({ ...p, caregiver: p.caregiver === v ? "" : v })}>{l}</Chip>)}</div></>}
+        <label htmlFor="acc">{kid ? "Anything that helps you?" : "Anything that makes reading or listening easier?"} <span className="muted">(optional)</span></label><input id="acc" type="text" maxLength={400} value={p.accessibility ?? ""} onChange={e => setP({ ...p, accessibility: e.target.value })} placeholder={kid ? "Like bigger letters, or reading out loud" : "For example: larger text, short paragraphs, read aloud"} /></>}
+      {step === 1 && <><h2>{kid ? "What's happening?" : <>Medical situation <span className="muted">(optional)</span></>}</h2>
+        <p className="muted">{kid ? "Pick what's true for you, or skip." : "Only share what you want to. Onconnect treats everything here as information you gave it, not as a verified medical record, and never assumes it is correct."}</p>
+        <label>{kid ? "Right now I am…" : "Where are you in the journey?"}</label><div className="chips">{CARE_STAGES.map(([v, l]) => <Chip key={v} on={p.stage === v} onClick={() => setP({ ...p, stage: p.stage === v ? "" : v })}>{kid ? KID_STAGE[v] ?? l : l}</Chip>)}</div>
+        <label>{kid ? "Things I'm having done" : "Procedures you are preparing for or have had"}</label><div className="chips">{PROCS.map(id => <Chip key={id} on={(p.procedures ?? []).includes(id)} onClick={() => setP({ ...p, procedures: toggle(p.procedures, id) })}>{TOPICS.find(t => t.id === id)?.title}</Chip>)}</div>
+        {!kid && <label htmlFor="dx">Diagnosis, if you choose to share it</label>}{!kid && <input id="dx" type="text" maxLength={200} value={p.diagnosis ?? ""} onChange={e => setP({ ...p, diagnosis: e.target.value })} placeholder="Optional. You never have to share this." />}</>}
+      {step === 2 && <><h2>{kid ? "What do you want to learn about?" : "What you want to understand"}</h2>
         <div className="chips">{TOPICS.map(t => <Chip key={t.id} on={p.topics.includes(t.id)} onClick={() => setP({ ...p, topics: toggle(p.topics, t.id) })}>{t.title}</Chip>)}</div>
-        <label>Anything you are worried about?</label><div className="chips">{CONCERNS.map(c => <Chip key={c} on={p.concerns.includes(c)} onClick={() => setP({ ...p, concerns: toggle(p.concerns, c) })}>{c}</Chip>)}</div></>}
-      {step === 3 && <><h2>How you like things explained</h2>
-        <label>Pick any that sound like you</label>
-        <div className="chips">{STATEMENTS.map(([t, f]) => <Chip key={t} on={stmts.includes(t)} onClick={() => { if (!stmts.includes(t)) { setP(f(p)); setStmts([...stmts, t]); } else setStmts(stmts.filter(x => x !== t)); }}>{t}</Chip>)}</div>
-        <p className="muted">These are preferences, not a description of how you feel or who you are.</p>
-        <label>How much detail?</label><div className="chips">{(["short", "balanced", "detailed"] as const).map(d => <Chip key={d} on={p.detail === d} onClick={() => setP({ ...p, detail: d })}>{d === "short" ? "Short" : d === "balanced" ? "Balanced" : "Detailed"}</Chip>)}</div>
-        <label>Also</label><div className="chips">{FORMATS.map(([v, l]) => <Chip key={v} on={p.format.includes(v)} onClick={() => setP({ ...p, format: toggle(p.format, v) })}>{l}</Chip>)}</div>
+        <label>{kid ? "Is anything worrying you?" : "Anything you are worried about?"}</label><div className="chips">{(kid ? KID_CONCERNS : CONCERNS.map(c => [c, c] as [string, string])).map(([c, l]) => <Chip key={c} on={p.concerns.includes(c)} onClick={() => setP({ ...p, concerns: toggle(p.concerns, c) })}>{l}</Chip>)}</div></>}
+      {step === 3 && <><h2>{kid ? "How should I explain things?" : "How you like things explained"}</h2>
+        <label>{kid ? "Pick any you like" : "Pick any that sound like you"}</label>
+        <div className="chips">{STATEMENTS.filter(([t]) => !kid || KID_STATEMENTS.includes(t)).map(([t, f]) => <Chip key={t} on={stmts.includes(t)} onClick={() => { if (!stmts.includes(t)) { setP(f(p)); setStmts([...stmts, t]); } else setStmts(stmts.filter(x => x !== t)); }}>{kid ? KID_LABEL[t] ?? t : t}</Chip>)}</div>
+        {!kid && <p className="muted">These are preferences, not a description of how you feel or who you are.</p>}
+        <label>{kid ? "Short or long answers?" : "How much detail?"}</label><div className="chips">{(["short", "balanced", "detailed"] as const).map(d => <Chip key={d} on={p.detail === d} onClick={() => setP({ ...p, detail: d })}>{d === "short" ? "Short" : d === "balanced" ? (kid ? "Medium" : "Balanced") : (kid ? "Long" : "Detailed")}</Chip>)}</div>
+        {!kid && <><label>Also</label><div className="chips">{FORMATS.map(([v, l]) => <Chip key={v} on={p.format.includes(v)} onClick={() => setP({ ...p, format: toggle(p.format, v) })}>{l}</Chip>)}</div></>}
         <VoiceSettings young={p.age === "3-5" || p.age === "6-8"} />
-        <ResearchToggle /></>}
-      {step === 4 && <><h2>In your own words</h2>
-        <p className="muted">What you are going through, what you have been told, what confuses you, how you like to learn. It is optional and not a medical record.</p>
+        {!acct.signedIn && <ResearchToggle />}</>}
+      {step === 4 && <><h2>{kid ? "Anything else?" : "In your own words"}</h2>
+        <p className="muted">{kid ? "You can tell me anything you want me to know, or skip this. A grown-up can help you type." : <>What you are going through, what you have been told, what confuses you, how you like to learn. It is optional and not a medical record.</>}</p>
         <textarea className="big" value={p.notes ?? ""} maxLength={4000} onChange={e => setP({ ...p, notes: e.target.value })} placeholder="In your own words…" aria-label="Notes for Onconnect" />
         <div className="muted" style={{ textAlign: "right" }}>{(p.notes ?? "").length} / 4000</div>
         <p className="muted">Notes go to the AI model with your questions, marked as unverified, so answers can be more relevant.</p></>}

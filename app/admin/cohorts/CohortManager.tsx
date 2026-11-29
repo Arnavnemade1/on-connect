@@ -4,13 +4,21 @@
 import { useState } from "react";
 import { Plus, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
+import { parseIds } from "@/lib/roles";
 
 export interface Cohort { id: string; name: string; note: string | null; created_at: string; members: string[]; }
 interface Person { user_id: string; pseudonym: string; age_band: string | null; }
 
 export default function CohortManager({ initial, people }: { initial: Cohort[]; people: Person[] }) {
   const sb = supabase(); const [cs, setCs] = useState(initial); const [name, setName] = useState(""); const [err, setErr] = useState<string | null>(null); const [pick, setPick] = useState<Record<string, string>>({});
-  const byId = Object.fromEntries(people.map(p => [p.user_id, p]));
+  const byId = Object.fromEntries(people.map(p => [p.user_id, p])); const router = useRouter(); const [ids, setIds] = useState<Record<string, string>>({}); const [out, setOut] = useState<Record<string, string>>({});
+  /** Paste many participant IDs at once (commas, spaces or new lines). Only research-consented accounts are added. */
+  const addIds = async (c: Cohort) => { if (!sb) return; const { ids: list, bad } = parseIds(ids[c.id] ?? ""); if (!list.length) return;
+    const { data, error } = await sb.rpc("cohort_add_ids", { p_cohort: c.id, p_ids: list }); if (error) return setErr(error.message);
+    const d = data as { added: number; not_found: string[]; no_consent: string[] };
+    setOut(o => ({ ...o, [c.id]: [`Added ${d.added}.`, d.not_found.length ? `${d.not_found.length} not found.` : "", d.no_consent.length ? `${d.no_consent.length} have not consented to research and were skipped.` : "", bad.length ? `Ignored: ${bad.join(", ")}.` : ""].filter(Boolean).join(" ") }));
+    setIds(x => ({ ...x, [c.id]: "" })); router.refresh(); };
   const run = async (f: () => PromiseLike<{ error: { message: string } | null }>) => { setErr(null); const { error } = await f(); if (error) setErr(error.message); return !error; };
   const create = async () => { if (!sb || !name.trim()) return; const { data, error } = await sb.from("cohorts").insert({ name: name.trim().slice(0, 80) }).select().single(); if (error) return setErr(error.message); setCs(c => [...c, { ...(data as Cohort), members: [] }]); setName(""); };
   const rename = async (c: Cohort, n: string) => { if (!sb || !n.trim() || n === c.name) return; if (await run(() => sb.from("cohorts").update({ name: n.trim().slice(0, 80) }).eq("id", c.id))) setCs(x => x.map(y => (y.id === c.id ? { ...y, name: n.trim() } : y))); };
@@ -33,6 +41,8 @@ export default function CohortManager({ initial, people }: { initial: Cohort[]; 
         {people.filter(p => !c.members.includes(p.user_id)).map(p => <option key={p.user_id} value={p.user_id}>{p.pseudonym}{p.age_band ? ` · ages ${p.age_band}` : ""}</option>)}</select>
         <button className="btn alt sm" disabled={!pick[c.id]} onClick={() => { add(c, pick[c.id]); setPick(p => ({ ...p, [c.id]: "" })); }}><UserPlus size={13} />Add</button>
         {bands.map(b => <button key={b} className="btn alt sm" onClick={() => addMany(c, b)}>Add all ages {b}</button>)}</div>
+      <div className="row"><textarea rows={2} value={ids[c.id] ?? ""} onChange={e => setIds(x => ({ ...x, [c.id]: e.target.value }))} placeholder="Paste participant IDs: 4821 0937, 5530 1184, …" aria-label="Participant IDs" style={{ maxWidth: 480 }} />
+        <button className="btn alt sm" disabled={!parseIds(ids[c.id] ?? "").ids.length} onClick={() => addIds(c)}><UserPlus size={13} />Add {parseIds(ids[c.id] ?? "").ids.length || ""} by ID</button></div>{out[c.id] && <p className="muted">{out[c.id]}</p>}
       {c.members.length > 0 && <div className="wrap"><table><thead><tr><th>Participant</th><th>Age band</th><th /></tr></thead><tbody>{c.members.map(uid => <tr key={uid}><td><code>{byId[uid]?.pseudonym ?? "withdrawn"}</code></td><td>{byId[uid]?.age_band ?? "–"}</td>
         <td><button className="btn alt sm" onClick={() => remove(c, uid)}><UserMinus size={13} />Remove</button></td></tr>)}</tbody></table></div>}
     </section>)}

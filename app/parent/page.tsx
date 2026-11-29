@@ -1,69 +1,78 @@
 "use client";
-// Parent view: pair with a child's code, then follow their progress. What a parent can read is enforced by the
-// database (row level security), not by this page: under 13, chats are visible; 13+, only if the teen shares them.
+// Parent dashboard: how each child is doing and improving, what they've learned, readings from their physician and whether
+// they read them, questions and answers, and chats where allowed. What a parent can read is enforced by the database (row
+// level security): under 13 chats are visible; 13 and older only if the teen shares them. Parents add children by ID (the
+// child accepts), create a child's account here (linked straight away), or use a 6-digit pairing code.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Link2, MessageSquare } from "lucide-react";
+import { Link2, Plus, Stethoscope } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSync } from "@/components/SyncProvider";
-import { acrossSessions, MEASURES } from "@/lib/quant";
-import { remoteSessions, toCheckin, toRetention, type CheckinRow, type CheckRowLite, type ConvRowLite, type MsgRowLite, type RetentionRow } from "@/lib/remote";
-import { Dumbbells, TrendChart } from "@/components/charts";
-import Md from "@/components/Md";
+import { useAccount, refreshAccount } from "@/lib/account";
+import { AddById, Outgoing, PendingLinks } from "@/components/Links";
+import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
+import { Assignments, Chats, ContextEditor, Learned, Progress, Questions } from "@/components/PatientPanels";
+import { formatId, usernameOk } from "@/lib/roles";
+import { LEVELS } from "@/lib/content";
 
-interface Child { id: string; pseudonym: string; age: string | null; shares: boolean; convs: ConvRowLite[]; msgs: MsgRowLite[]; checks: CheckRowLite[]; checkins: CheckinRow[]; retention: RetentionRow[]; }
 const teenBand = (a: string | null) => a === "13-15" || a === "16-18";
 
-function ChildCard({ c }: { c: Child }) {
-  const checkins = useMemo(() => c.checkins.map(toCheckin), [c]); const ret = useMemo(() => c.retention.map(toRetention), [c]);
-  const sessions = useMemo(() => remoteSessions(c.id, c.convs, c.msgs, c.checks, checkins, ret), [c, checkins, ret]);
-  const x = useMemo(() => acrossSessions(sessions, checkins, ret), [sessions, checkins, ret]);
-  const latest = [...sessions].filter(s => MEASURES.some(m => s.self[m.id].n)).sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""))[0];
-  const [open, setOpen] = useState<string | null>(null);
-  const chatsVisible = c.convs.length > 0; const k = c.checks.filter(r => r.correct).length;
-  return (<div className="card"><div className="eyebrow">Paired child</div><h2><code>{c.pseudonym}</code>{c.age && <span className="muted"> · ages {c.age.replace("-", "–")}</span>}</h2>
-    <div className="nums"><div><b>{x.sessions}</b><span>Conversations</span></div><div><b>{c.checks.length ? `${Math.round((k / c.checks.length) * 100)}%` : "n/a"}</b><span>Quick checks right ({k}/{c.checks.length})</span></div>
-      <div><b>{x.retention.pct == null ? "n/a" : `${x.retention.pct}%`}</b><span>Remembered later ({x.retention.k}/{x.retention.n})</span></div><div><b>{checkins.length}</b><span>Check-ins</span></div></div>
-    <div className="qgrid">{latest ? <div><h3>Latest conversation: how they felt</h3><Dumbbells rows={MEASURES.map(m => ({ id: m.id, label: m.label, first: latest.self[m.id].first, last: latest.self[m.id].last, better: m.better }))} /></div> : <p className="muted">No check-ins yet.</p>}
-      {x.sessions > 1 && <div><h3>Across conversations</h3><TrendChart xLabel="conversation" series={MEASURES.map(m => ({ id: m.id, label: m.label, points: x.change[m.id].bySession }))} /></div>}</div>
-    <h3 style={{ marginTop: 16 }}>Conversations</h3>
-    {chatsVisible ? <ul className="plain pconvs">{[...c.convs].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10).map(cv => <li key={cv.id}>
-      <button className="linkbtn" onClick={() => setOpen(o => (o === cv.id ? null : cv.id))}><MessageSquare size={14} />{cv.title || "Conversation"} <span className="muted">{new Date(cv.created_at).toLocaleDateString()}</span></button>
-      {open === cv.id && <div className="pmsgs">{c.msgs.filter(m => m.conversation_id === cv.id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(m => <div key={m.id} className={m.role}><b>{m.role === "user" ? "Your child" : "Answer"}</b>{m.role === "user" ? <p>{m.content}</p> : <Md text={m.content} />}</div>)}</div>}</li>)}</ul>
-      : <p className="muted">{teenBand(c.age) && !c.shares ? "Their chats are private. Teens choose whether to share chats; you can still see how they're doing above." : "No saved conversations yet."}</p>}
+function ChildCard({ c, me, docs, onChange }: { c: Patient; me: string; docs: string[]; onChange: () => void }) {
+  const s = useMemo(() => summarize(c), [c]); const f = useMemo(() => flags(c, s), [c, s]); const [tab, setTab] = useState<"progress" | "readings" | "questions" | "chats" | "context">("progress");
+  return (<div className="childcard"><div className="cchead"><div><div className="eyebrow">Your child{c.age ? ` · ages ${c.age.replace("-", "–")}` : ""} · ID {formatId(c.publicId)}</div><h2>{c.username ?? "Child"}</h2></div>
+    {docs.length > 0 && <span className="muted"><Stethoscope size={14} /> {docs.join(", ")}</span>}</div>
+    {f.length > 0 && <ul className="plain flags">{f.map(x => <li key={x.text} className={x.level}>{x.text}</li>)}</ul>}
+    <div className="tabs" role="tablist">{([["progress", "How they're doing"], ["readings", `From their doctor (${c.assignments.length})`], ["questions", `Questions (${c.questions.length})`], ["chats", "Chats"], ["context", "Add context"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+    {tab === "progress" && <><Progress s={s} /><Learned s={s} /></>}
+    {tab === "readings" && <Assignments p={c} canSend={false} />}
+    {tab === "questions" && <Questions p={c} canAnswer={false} />}
+    {tab === "chats" && <Chats p={c} hiddenNote={teenBand(c.age) ? "Their chats are private unless they turn on sharing. Teens choose whether to share chats; you can still see how they're doing." : "No saved conversations yet."} />}
+    {tab === "context" && <ContextEditor patientId={c.id} kind="parent" mine={c.context.find(x => x.author_id === me)} others={c.context.filter(x => x.author_id !== me)} onSaved={onChange} />}
   </div>);
 }
 
+function CreateChild({ onDone }: { onDone: () => void }) {
+  const [u, setU] = useState(""); const [pw, setPw] = useState(""); const [age, setAge] = useState("6-8"); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const go = async () => { setBusy(true); setMsg(null); const { data, error } = await supabase()!.rpc("create_child_account", { p_username: u.trim().toLowerCase(), p_password: pw, p_age: age }); setBusy(false);
+    if (error) { setMsg(error.message); return; } setMsg(`Created ${u}. Their ID is ${formatId((data as { public_id: string }).public_id)}. They sign in with this username and password.`); setU(""); setPw(""); onDone(); };
+  return (<div><h3><Plus size={16} /> Create an account for your child</h3><p className="muted">It is connected to you straight away. When they first sign in they&apos;re told that you can see their chats (under 13) or their progress (13+).</p>
+    <div className="kidrow"><input type="text" aria-label="Child's username" placeholder="username" value={u} onChange={e => setU(e.target.value.toLowerCase())} /><input type="password" aria-label="Child's password" placeholder="password (8+)" value={pw} onChange={e => setPw(e.target.value)} />
+      <select aria-label="Age" value={age} onChange={e => setAge(e.target.value)}>{LEVELS.map(a => <option key={a} value={a}>Ages {a}</option>)}</select><button className="btn" disabled={busy || !usernameOk(u) || pw.length < 8} onClick={go}>Create</button></div>{msg && <p role="status">{msg}</p>}</div>);
+}
+
 export default function ParentPage() {
-  const { user, configured, ready } = useSync(); const sb = supabase();
-  const [code, setCode] = useState(""); const [msg, setMsg] = useState<string | null>(null); const [kids, setKids] = useState<Child[] | null>(null); const [busy, setBusy] = useState(false);
+  const { user, configured, ready } = useSync(); const acct = useAccount(); const sb = supabase();
+  const [kids, setKids] = useState<Patient[] | null>(null); const [docs, setDocs] = useState<Record<string, string[]>>({}); const [tick, setTick] = useState(0);
+  const [code, setCode] = useState(""); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     if (!sb || !user) return;
-    const { data: links } = await sb.from("family_links").select("*").eq("parent_id", user.id);
-    const ids = (links ?? []).map(l => l.child_id as string); if (!ids.length) { setKids([]); return; }
-    const [p, cv, m, k, ci, r] = await Promise.all([sb.from("profiles").select("user_id,pseudonym,age_band").in("user_id", ids), sb.from("conversations").select("user_id,id,title,created_at").in("user_id", ids),
-      sb.from("messages").select("user_id,id,conversation_id,role,content,report,created_at").in("user_id", ids).limit(5000), sb.from("comprehension_checks").select("*").in("user_id", ids),
-      sb.from("checkins").select("*").in("user_id", ids), sb.from("retention_checks").select("*").in("user_id", ids)]);
-    setKids(ids.map(id => { const pr = (p.data ?? []).find(x => x.user_id === id); const l = (links ?? []).find(x => x.child_id === id);
-      return { id, pseudonym: pr?.pseudonym ?? "Child", age: pr?.age_band ?? null, shares: !!l?.teen_shares_chats, convs: ((cv.data ?? []) as ConvRowLite[]).filter(x => x.user_id === id), msgs: ((m.data ?? []) as MsgRowLite[]).filter(x => x.user_id === id),
-        checks: ((k.data ?? []) as CheckRowLite[]).filter(x => x.user_id === id), checkins: ((ci.data ?? []) as CheckinRow[]).filter(x => x.user_id === id), retention: ((r.data ?? []) as RetentionRow[]).filter(x => x.user_id === id) }; }));
+    const { data: links } = await sb.from("family_links").select("child_id").eq("parent_id", user.id);
+    const ids = ((links ?? []) as { child_id: string }[]).map(l => l.child_id); const pts = await loadPatients(ids); setKids(pts);
+    const { data: pl } = ids.length ? await sb.from("physician_links").select("physician_id,patient_id").in("patient_id", ids) : { data: [] };
+    const pids = [...new Set(((pl ?? []) as { physician_id: string }[]).map(x => x.physician_id))]; const { data: names } = pids.length ? await sb.from("profiles").select("user_id,username").in("user_id", pids) : { data: [] };
+    const nm = (id: string) => ((names ?? []) as { user_id: string; username: string | null }[]).find(x => x.user_id === id)?.username ?? "physician";
+    setDocs(Object.fromEntries(ids.map(id => [id, ((pl ?? []) as { physician_id: string; patient_id: string }[]).filter(x => x.patient_id === id).map(x => nm(x.physician_id))])));
   }, [sb, user]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, tick]);
   const redeem = async () => {
     if (!sb) return; setBusy(true); setMsg(null);
     const { data, error } = await sb.rpc("redeem_pair_code", { p_code: code.replace(/\D/g, "") });
     setBusy(false); if (error) { setMsg(/too many/i.test(error.message) ? "Too many tries. Please wait an hour and ask for a new code." : "Something went wrong. Please try again."); return; }
     if (!data) { setMsg("That code didn't work. Codes work once and expire after 15 minutes, so ask for a new one."); return; }
-    setCode(""); setMsg("Paired."); load();
+    setCode(""); setMsg("Paired."); refreshAccount(); setTick(t => t + 1);
   };
   if (!ready) return null;
-  return (<><div className="eyebrow">Family</div><h1>Parent page</h1>
-    <p>Follow how your child is doing: their check-ins, quick checks and what they remembered. Under 13, you can also read their chats. Teens 13 and older decide whether to share their chats, which follows standard adolescent-confidentiality practice.</p>
-    {!configured ? <div className="callout">Accounts are not set up on this copy of the app.</div> : !user ? <div className="callout">Create or sign in to a parent account on the <Link href="/account">Account page</Link>, then come back here to pair.</div> : <>
-      <div className="card"><h2>Pair with your child</h2><p className="muted">On your child&apos;s account, open Account and tap “Get a pairing code”. Type the 6 digits here.</p>
-        <div className="row"><input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={e => setCode(e.target.value)} placeholder="123 456" aria-label="Pairing code" style={{ maxWidth: 180, fontSize: "1.25rem", letterSpacing: ".12em" }} />
-          <button className="btn" onClick={redeem} disabled={busy || code.replace(/\D/g, "").length !== 6}><Link2 size={15} />Pair</button></div>{msg && <p className="muted" role="status">{msg}</p>}</div>
-      {kids === null ? <p className="muted">Loading…</p> : kids.length === 0 ? <p className="muted">No paired children yet.</p> : kids.map(c => <ChildCard key={c.id} c={c} />)}
-      <div className="card"><h2>Your own questions</h2><p>You can ask questions in caregiver mode, written for adults. <Link href="/chat">Open chat</Link> · <Link href="/setup">Set your profile to parent or caregiver</Link></p></div></>}
+  const isParent = acct.accountType === "parent" || acct.mode === "parent";
+  return (<><div className="eyebrow">Family</div><h1>Parent dashboard</h1>
+    <p>See how your child is doing and improving, what they&apos;ve learned, and anything their doctor sent. Under 13, you can also read their chats. Teens 13 and older decide whether to share their chats, following standard adolescent-confidentiality practice.</p>
+    {!configured ? <div className="callout">Accounts are not set up on this copy of the app.</div> : !user ? <div className="callout">Create or sign in to a parent account on the <Link href="/account?new=1">Account page</Link>.</div> : <>
+      <PendingLinks />
+      {kids === null ? <p className="muted">Loading…</p> : kids.length === 0 ? <div className="card"><p>No children connected yet. Add them below.</p></div> : kids.map(c => <ChildCard key={c.id} c={c} me={user.id} docs={docs[c.id] ?? []} onChange={() => setTick(t => t + 1)} />)}
+      <div className="card"><h2>Add a child</h2>
+        {isParent && <><AddById kind="parent" onDone={() => setTick(t => t + 1)} /><Outgoing refresh={tick} /><hr /><CreateChild onDone={() => setTick(t => t + 1)} /><hr /></>}
+        <details><summary><b>Or use a 6-digit pairing code</b></summary><p className="muted">On your child&apos;s account, open Account and tap “Get a pairing code”.</p>
+          <div className="row"><input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={e => setCode(e.target.value)} placeholder="123 456" aria-label="Pairing code" style={{ maxWidth: 180, fontSize: "1.25rem", letterSpacing: ".12em" }} />
+            <button className="btn" onClick={redeem} disabled={busy || code.replace(/\D/g, "").length !== 6}><Link2 size={15} />Pair</button></div>{msg && <p className="muted" role="status">{msg}</p>}</details></div>
+      <div className="card"><h2>Your own questions</h2><p>Ask questions written for parents and caregivers: clear, sourced information without quizzes. <Link href="/chat">Open chat</Link></p></div></>}
   </>);
 }

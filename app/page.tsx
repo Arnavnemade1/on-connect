@@ -17,6 +17,13 @@ const STEPS: [string, string][] = [
   ["Generate", "A language model writes from approved content when there is some, and from general knowledge when not."],
   ["Check", "Reading grade, length and safety are measured against the target, and every step is logged."],
 ];
+const WHO: [string, string][] = [
+  ["Children and teens", "Answers adapted to age, reading level and feelings, with quick checks, pictures, voice mode and a dashboard of their progress."],
+  ["Adult patients", "Clear, sourced information about their own procedures and treatment. It notices stress, confusion and missing information, and tracks how they change."],
+  ["Parents", "See how their child is doing and improving and what they have learned, add context to their profile, and ask their own questions."],
+  ["Physicians", "Connect with patients by ID, see who needs attention, answer questions, add context and send readings, with a check on whether they were actually read."],
+  ["Research teams", "Pseudonymized results across consenting participants, cohorts, simulation of any profile, and aggregate usage, once an administrator approves the account."],
+];
 const RESEARCH: [string, string, string][] = [
   ["/eval", "Evaluation harness", "A three-arm ablation (control, age band only, full profile) and a test of whether chat memory persists, with bootstrap intervals and Holm-adjusted p-values."],
   ["/protocol", "Protocol and power", "Power calculator, seeded block randomisation, counterbalancing, consent and assent templates, and a pre-registration export."],
@@ -68,7 +75,7 @@ export default function Landing() {
     <div className="lp">
       <header className="lpnav">
         <Link href="/" className="logo" aria-label="Onconnect"><span className="mark"><i /></span>Onconnect</Link>
-        <nav aria-label="Sections"><a href="#demo">Product</a><a href="#how">How it works</a><a href="#research">Research</a><a href="#care">Care</a></nav>
+        <nav aria-label="Sections"><a href="#demo">Product</a><a href="#who">Who it&apos;s for</a><a href="#how">How it works</a><a href="#research">Research</a><a href="#care">Care</a></nav>
         <span className="grow" />
         <Link href="/account" className="pbtn dark">Log in</Link><Link href="/chat" className="pbtn light">Open Onconnect <ArrowUpRight size={15} /></Link>
       </header>
@@ -77,7 +84,7 @@ export default function Landing() {
         <Starfield />
         <h1 className="display"><span>Explained</span><span>for you</span></h1>
         <div className="herofoot">
-          <p>Onconnect explains procedures and scans to children with cancer and their families, rewrites each answer for the reader, and records how every answer was made.</p>
+          <p>Onconnect explains procedures and scans to children and adults with cancer, and their families. It rewrites each answer for the reader, adapts to how they are feeling, and records how every answer was made.</p>
           <div className="heroctas"><Link href="/chat" className="pbtn light">Ask a question <ArrowRight size={15} /></Link><a href="#demo" className="pbtn dark">See it adapt</a></div>
         </div>
       </section>
@@ -88,8 +95,13 @@ export default function Landing() {
 
       <section className="lpsec"><div className="lpcol narrow">
         <p className="lead">A child of eight and a teenager of sixteen should not get the same explanation of an MRI. Onconnect writes for the reader in front of it, adjusts when they say it was too hard or too long, and shows its work.</p>
+        <p className="lead">Adults get the same care in a different register: plain, respectful information grounded in sources, with the same attention to stress and confusion.</p>
         <p className="note"><em>Prototype.</em> Content is a draft pending clinician review. Onconnect is general education, not advice about anyone&apos;s own care.</p>
       </div></section>
+
+      <section className="lpsec" id="who"><div className="lpcol"><div className="eyebrow">Who it is for</div><h2 className="big">One platform, five views.</h2>
+        <div className="rows">{WHO.map(([t, d], i) => <div key={t} className="row4"><span className="n">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
+        <Link href="/account?new=1" className="textlink">Create an account <ArrowRight size={14} /></Link></div></section>
 
       <section className="lpsec" id="how"><div className="lpcol"><div className="eyebrow">How it works</div><h2 className="big">Four steps, every one logged.</h2>
         <div className="rows">{STEPS.map(([t, d], i) => <div key={t} className="row4"><span className="n">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
@@ -102,7 +114,7 @@ export default function Landing() {
 
       <section className="lpsec" id="care"><div className="lpcol"><div className="eyebrow">Care</div><h2 className="big">Built to be trusted with children.</h2>
         <div className="three">
-          <div><h3>Local first</h3><p>Your profile, chats and notes stay in your browser. Signing in to sync is optional, and sharing anonymised usage for research is a separate, off-by-default choice.</p></div>
+          <div><h3>Private by design</h3><p>No names: usernames instead of emails, personal details stripped before anything is sent, contact details encrypted. Parents and physicians connect only when the patient accepts, and research use is a separate, off-by-default choice.</p></div>
           <div><h3>Honest about limits</h3><p>It will not diagnose, give doses or discuss prognosis. Safety rules run before and after the model, and the answer says when it is only general education.</p></div>
           <div><h3>Open to review</h3><p>Every answer lists what it used, what it changed and what it did not do. Clinicians can rate any answer, and ratings feed the research tools.</p></div>
         </div></div></section>

@@ -59,3 +59,22 @@ export function wav(pcm: Uint8Array, rate = SAMPLE_RATE): Uint8Array {
   h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, "data"); h.setUint32(40, pcm.length, true);
   const out = new Uint8Array(44 + pcm.length); out.set(new Uint8Array(h.buffer), 0); out.set(pcm, 44); return out;
 }
+
+// ---------------------------------------------------------------- voice quick checks
+const ORD: [RegExp, number][] = [[/\b(first|one|1|a|ay|letter a|option a)\b/, 0], [/\b(second|two|2|b|bee|letter b|option b)\b/, 1], [/\b(third|three|3|c|see|sea|letter c|option c)\b/, 2], [/\b(fourth|four|4|d|dee|letter d|option d)\b/, 3]];
+const tokens = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]/g, " ").split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
+const STOP = new Set(["the", "and", "that", "this", "with", "for", "you", "your", "are", "was", "it's", "its", "think", "answer", "one", "is", "it", "maybe", "guess", "say", "pick", "choose", "number", "letter", "option"]);
+/** Maps a spoken answer to a quiz option: by position ("the second one", "B") or by the words of the option. Null when unclear. */
+export function matchChoice(spoken: string, options: string[]): number | null {
+  const s = ` ${spoken.toLowerCase().replace(/[.,!?]/g, " ")} `;
+  // Content words first: "it takes pictures" should beat a stray "a".
+  const said = new Set(tokens(spoken)); const scores = options.map(o => { const w = tokens(o); return w.length ? w.filter(x => said.has(x)).length / w.length : 0; });
+  const best = Math.max(...scores); const idx = scores.indexOf(best);
+  if (best >= 0.5 && scores.filter(x => x === best).length === 1) return idx;
+  const short = s.trim().split(/\s+/).length <= 5;
+  for (const [re, i] of ORD) if (i < options.length && (short || /\b(first|second|third|fourth|number|letter|option)\b/.test(s)) && re.test(s)) return i;
+  if (best >= 0.34 && scores.filter(x => x === best).length === 1) return idx;
+  return null;
+}
+/** How a quick check is read out: the question, then the options with letters. */
+export const spokenQuestion = (q: string, options: string[]) => `Quick question. ${q} ${options.map((o, i) => `${"ABCD"[i]}: ${o}.`).join(" ")} You can say the letter or the answer.`;

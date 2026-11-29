@@ -8,7 +8,7 @@ import { initialConfig, label, type Config } from "./params";
 import { readEmotion, strategyFor, type EmotionRead, type Strategy } from "./psych";
 import { retrieve, type Source } from "./sources";
 
-export type Role = "child" | "caregiver" | "together";
+export type Role = "child" | "caregiver" | "together" | "adult" | "physician";
 export type CareStage = "" | "newly_diagnosed" | "testing" | "imaging" | "pre_procedure" | "procedure" | "post_procedure" | "treatment" | "hospital" | "follow_up";
 export const CARE_STAGES: [CareStage, string][] = [["newly_diagnosed", "Newly diagnosed"], ["testing", "Diagnostic testing"], ["imaging", "Imaging"], ["pre_procedure", "Before a procedure"], ["procedure", "Procedure"], ["post_procedure", "After a procedure"], ["treatment", "Treatment"], ["hospital", "In hospital"], ["follow_up", "Follow-up and survivorship"]];
 export interface Profile {
