@@ -1,6 +1,8 @@
 "use client";
 // Accounts (spec 21.1) and research participation (17.4, 21.4). Using Onconnect never enrolls anyone in research:
 // consent is a separate, explicit step, stored server-side, and can be withdrawn.
+import { ChildPairing } from "@/components/Family";
+import { useAccount } from "@/lib/account";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -14,7 +16,7 @@ const CONSENT_VERSION = "onconnect-consent-draft-1";
 type Mode = "signin" | "signup" | "magic" | "forgot";
 
 function Account() {
-  const { configured, user, status, lastSync, error, syncNow, signOut, deleteCloud, ready } = useSync(); const q = useSearchParams();
+  const { configured, user, status, lastSync, error, syncNow, signOut, deleteCloud, ready } = useSync(); const q = useSearchParams(); const acct = useAccount();
   const [mode, setMode] = useState<Mode>("signin"); const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(q.get("error") ? ERRORS[q.get("error")!] ?? "Sign-in failed." : null); const [busy, setBusy] = useState(false);
   const [consent, setConsent] = useState<{ on: boolean; at: string | null; pseudonym: string | null } | null>(null); const [ack, setAck] = useState({ age: false, approved: false });
@@ -56,6 +58,7 @@ function Account() {
         <p className="muted">{status === "syncing" ? "Saving…" : status === "error" ? "Sync problem" : "Saved and up to date"} · last sync {when}</p>{(error || err) && <div className="banner" role="alert">{error ?? err}</div>}
         <div className="row"><button className="btn" onClick={syncNow} disabled={status === "syncing"}><RefreshCw size={15} />Sync now</button><Link className="btn alt" href="/history">Conversation history</Link><button className="btn alt" onClick={signOut}><LogOut size={15} />Sign out</button></div>
         <p className="muted" style={{ marginTop: 16 }}>New conversations, their adaptation reports and your memory are saved to your account as you chat. Theme and text size stay on each device.</p></div>
+      {acct.mode === "parent" ? <div className="card"><div className="eyebrow">Family</div><h2>Parent account</h2><p>Follow a paired child&apos;s progress on the <Link href="/parent">Parent page</Link>.</p></div> : <ChildPairing />}
 
       <div className="card"><h2>Research participation</h2>
         {consent?.on ? <><p>You are taking part in research as participant <code>{consent.pseudonym}</code> since {consent.at ? new Date(consent.at).toLocaleDateString() : "–"}. Authorized researchers can see your conversations, adaptation history and measurements under that code. They never see your email.</p>

@@ -96,7 +96,7 @@ export function slope(ys: number[]): number | null {
 
 /** Across sessions: within-session change per measure (mean, 95% bootstrap CI, paired effect size dz), and trends. */
 export function acrossSessions(sessions: SessionQuant[], checkins: CheckIn[], retention: RetentionItem[]) {
-  const ordered = [...sessions].filter(s => s.answers > 0).sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
+  const ordered = [...sessions].filter(s => s.answers > 0 || MEASURES.some(m => s.self[m.id].n > 0)).sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
   const change = Object.fromEntries(MEASURES.map(d => {
     const deltas = ordered.map(s => s.self[d.id].change).filter((v): v is number => v != null);
     const sm = summarize(deltas); const dz = deltas.length >= 2 && sd(deltas) > 0 ? r1(mean(deltas) / sd(deltas)) : null;

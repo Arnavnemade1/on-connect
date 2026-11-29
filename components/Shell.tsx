@@ -4,21 +4,27 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Activity, Bone, BookOpen, Bookmark, Calculator, ChartLine, ChevronDown, ChevronsLeft, Cloud, History, Award, Grid3x3, Layers, ChevronsRight, CircleHelp, ClipboardCheck, FileText, FlaskConical, GitCompare, HeartPulse, LayoutDashboard, Library, Lock, Menu, MessageSquarePlus, Microscope, Palette, PenLine, Plus, ScrollText, Search, ShieldCheck, Stethoscope, Check, UserRound, Users, X, Sigma, type LucideIcon } from "lucide-react";
 import { useChat } from "@/lib/chat";
+import { useAccount } from "@/lib/account";
+import { useProfile } from "@/lib/store";
 import { THEMES, readTheme, resolveTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 
 const GROUPS: [string, [string, string, LucideIcon][]][] = [
   ["Learn", [["/dashboard", "Dashboard", LayoutDashboard], ["/procedures", "Procedure explorer", Stethoscope], ["/anatomy", "Anatomy", Bone], ["/words", "Medical words", BookOpen]]],
-  ["Support", [["/feelings", "My feelings", HeartPulse], ["/questions", "My questions", CircleHelp], ["/family", "Family & school", Users]]],
+  ["Support", [["/parent", "Parent page", Users], ["/feelings", "My feelings", HeartPulse], ["/questions", "My questions", CircleHelp], ["/family", "Family & school", Users]]],
   ["Research", [["/study", "Comprehension study", FlaskConical], ["/protocol", "Protocol & power", Calculator], ["/eval", "Evaluation harness", Activity], ["/analysis", "Data analysis", Sigma], ["/research", "Research dashboard", ChartLine], ["/compare", "Compare ages", GitCompare], ["/literature", "Evidence", Library], ["/log", "Audit log", ScrollText], ["/clinician", "Clinician review", ClipboardCheck], ["/method", "Method", Microscope], ["/paper", "Paper draft", PenLine], ["/isef", "Science fair hub", Award], ["/guidelines", "Guideline matrix", Grid3x3], ["/algorithm", "Algorithm", Layers], ["/admin", "Research admin", ShieldCheck]]],
   ["You", [["/report", "Session report", FileText], ["/library", "Saved", Bookmark], ["/setup", "My profile", UserRound], ["/history", "Conversation history", History], ["/account", "Account & research", Cloud], ["/privacy", "Privacy & data", Lock]]],
 ];
-const PAGES = GROUPS.flatMap(([, l]) => l);
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(); const router = useRouter(); const { convos, activeId, select, newChat, remove } = useChat();
   const [theme, setTheme] = useState<ThemeChoice>("system"); const [tmenu, setTmenu] = useState(false); const [size, setSize] = useState(100); const [rail, setRail] = useState(false);
   const [shut, setShut] = useState<Record<string, boolean>>({}); const [pal, setPal] = useState(false); const [q, setQ] = useState(""); const [side, setSide] = useState(false); const [find, setFind] = useState("");
-  const isChat = path === "/chat";
+  const isChat = path === "/chat"; const acct = useAccount(); const [profile] = useProfile(); const [showResearch, setShowResearch] = useState(true);
+  useEffect(() => { try { setShowResearch(localStorage.getItem("onc.research") !== "0"); } catch {} }, [path]);
+  // Children never see research tools; parents see a Parent page; researchers see everything. Guests running the prototype keep research tools unless hidden in their profile.
+  const research = acct.mode === "researcher" || (!acct.signedIn && showResearch);
+  const groups = GROUPS.filter(([g]) => g !== "Research" || research).map(([g, links]) => [g, links.filter(([h]) => h !== "/parent" || acct.mode !== "child" || !acct.signedIn).filter(([h]) => h !== "/admin" || acct.mode === "researcher" || !acct.signedIn)] as typeof GROUPS[number]);
+  useEffect(() => { const el = document.documentElement; el.dataset.mode = acct.mode; if (acct.mode === "child" && (profile.age === "3-5" || profile.age === "6-8")) el.dataset.young = "1"; else delete el.dataset.young; }, [acct.mode, profile.age]);
   useEffect(() => { try { setTheme(readTheme()); setSize(Number(localStorage.getItem("onc.size")) || 100); setRail(localStorage.getItem("onc.rail") === "1"); } catch {} }, []);
   useEffect(() => {
     const apply = () => { document.documentElement.dataset.theme = path === "/" || path.startsWith("/admin") ? "night" : resolveTheme(theme); }; apply();
@@ -28,7 +34,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     addEventListener("keydown", h); return () => removeEventListener("keydown", h); }, []);
   useEffect(() => setSide(false), [path]);
   const go = (h: string) => { router.push(h); setPal(false); setQ(""); };
-  const items: [string, string][] = ([["/", "Landing page"], ["/chat", "New chat"], ...PAGES.map(([h, l]) => [h, l])] as [string, string][]).filter(([, l]) => l.toLowerCase().includes(q.toLowerCase()));
+  const items: [string, string][] = ([["/", "Landing page"], ["/chat", "New chat"], ...groups.flatMap(([, l]) => l).map(([h, l]) => [h, l])] as [string, string][]).filter(([, l]) => l.toLowerCase().includes(q.toLowerCase()));
   const list = convos.filter(c => c.title.toLowerCase().includes(find.toLowerCase()));
   const on = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
   const startChat = () => { newChat(); router.push("/chat"); };
@@ -50,7 +56,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <button onClick={() => { select(c.id); router.push("/chat"); }}>{c.title || "New chat"}</button>
             <button className="x" onClick={() => remove(c.id)} aria-label="Delete conversation"><X size={13} /></button></div>)}
         </div>
-        {GROUPS.map(([g, links]) => { const hasAct = links.some(([h]) => on(h)); const closed = !rail && (shut[g] ?? !hasAct); return <div key={g} className={"navgrp g-" + g.toLowerCase()}>
+        {groups.map(([g, links]) => { const hasAct = links.some(([h]) => on(h)); const closed = !rail && (shut[g] ?? !hasAct); return <div key={g} className={"navgrp g-" + g.toLowerCase()}>
           <button className={"grp lbl" + (closed ? " shut" : "")} onClick={() => setShut(o => ({ ...o, [g]: !closed }))} aria-expanded={!closed}>{g}<ChevronDown size={13} /></button>
           {!closed && links.map(([h, l, I]) => <Link key={h} href={h} title={l} className={on(h) ? "act" : ""}><I size={17} /><span className="lbl">{l}</span></Link>)}</div>; })}
       </nav>

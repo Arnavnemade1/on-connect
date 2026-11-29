@@ -647,3 +647,14 @@ label.inline{display:flex;align-items:center;gap:8px;font-weight:500}
 .qt{width:100%;border-collapse:collapse;margin:12px 0;font-size:var(--t2)}.qt th{text-align:left;font:600 var(--t1) var(--sans);color:var(--muted);border-bottom:1px solid var(--line);padding:8px}.qt td{padding:8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:middle}
 .ciqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));column-gap:24px}.ci.wide{max-width:760px}
 .empty .ci{margin:0 auto 16px;text-align:left}
+.paircode{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px dashed var(--line2);border-radius:12px;background:var(--soft);max-width:420px}.paircode b{font:700 2.2rem/1 var(--sans);letter-spacing:.18em;font-variant-numeric:tabular-nums;color:var(--blue)}
+.linkrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.pconvs li{border-bottom:1px solid var(--line);padding:6px 0}.linkbtn{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--blue);cursor:pointer;font:500 var(--t2) var(--sans);padding:4px 0}
+.pmsgs{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px;padding:12px;border-radius:10px;background:var(--soft)}.pmsgs b{display:block;font-size:var(--t1);color:var(--muted)}.pmsgs .user p{margin:2px 0}
+.admsec.filters{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}.admsec.filters label{margin:0;display:flex;flex-direction:column;gap:6px;min-width:200px}
+.admsec.cohort textarea{margin-top:10px}
+/* child interface: larger targets for young readers */
+[data-young] body{font-size:1.06rem}
+[data-young] .sugg button,[data-young] .follow button,[data-young] .pillbtn{min-height:48px;font-size:1rem}
+[data-young] .acts button{min-width:44px;min-height:44px}
+[data-young] .tbo button{min-height:52px;font-size:1.05rem}

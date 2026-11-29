@@ -2,7 +2,7 @@
 // Patient profile (spec 6.1, 22.6): optional, gradual, easy to correct. Medical details are labelled as user-provided and never verified.
 // Every save is versioned with what changed (22.6 E). Memory is shown with full correction controls (22.2).
 import { VoiceSettings } from "@/components/Voice";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocal, useMemory, useProfile } from "@/lib/store";
@@ -28,6 +28,12 @@ const STATEMENTS: [string, (p: Profile) => Profile][] = [
 interface Version { ts: string; changes: string[]; }
 const FIELDS: [keyof Profile, string][] = [["role", "Role"], ["age", "Age range"], ["lang", "Language"], ["caregiver", "Caregiver involvement"], ["accessibility", "Accessibility"], ["stage", "Care stage"], ["procedures", "Procedures"], ["diagnosis", "Diagnosis (user-provided)"], ["topics", "Topics"], ["concerns", "Concerns"], ["detail", "Detail"], ["format", "Preferences"], ["notes", "Notes"]];
 const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") || "none" : typeof v === "string" ? (v.length > 60 ? `${v.length} characters` : v || "none") : String(v ?? "none"));
+
+/** Guests running the prototype see the research tools in the menu; this hides them (signed-in child accounts never see them). */
+function ResearchToggle() {
+  const [on, setOn] = useState(true); useEffect(() => { try { setOn(localStorage.getItem("onc.research") !== "0"); } catch {} }, []);
+  return <label className="inline" style={{ marginTop: 20 }}><input type="checkbox" checked={on} onChange={e => { setOn(e.target.checked); try { localStorage.setItem("onc.research", e.target.checked ? "1" : "0"); } catch {} }} /> Show research tools in the menu</label>;
+}
 
 export default function Setup() {
   const [saved, setSaved] = useProfile(); const [memory, setMemory] = useMemory(); const [hist, setHist] = useLocal<Version[]>("onc.profilehist", []);
@@ -73,7 +79,8 @@ export default function Setup() {
         <p className="muted">These are preferences, not a description of how you feel or who you are.</p>
         <label>How much detail?</label><div className="chips">{(["short", "balanced", "detailed"] as const).map(d => <Chip key={d} on={p.detail === d} onClick={() => setP({ ...p, detail: d })}>{d === "short" ? "Short" : d === "balanced" ? "Balanced" : "Detailed"}</Chip>)}</div>
         <label>Also</label><div className="chips">{FORMATS.map(([v, l]) => <Chip key={v} on={p.format.includes(v)} onClick={() => setP({ ...p, format: toggle(p.format, v) })}>{l}</Chip>)}</div>
-        <VoiceSettings young={p.age === "3-5" || p.age === "6-8"} /></>}
+        <VoiceSettings young={p.age === "3-5" || p.age === "6-8"} />
+        <ResearchToggle /></>}
       {step === 4 && <><h2>In your own words</h2>
         <p className="muted">What you are going through, what you have been told, what confuses you, how you like to learn. It is optional and not a medical record.</p>
         <textarea className="big" value={p.notes ?? ""} maxLength={4000} onChange={e => setP({ ...p, notes: e.target.value })} placeholder="In your own words…" aria-label="Notes for Onconnect" />

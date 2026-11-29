@@ -42,5 +42,20 @@ export async function persistRecord(sb: SupabaseClient, uid: string, body: Recor
     if (memory?.records) { const recs = recordRows(uid, memory, ops); if (recs.length) await sb.from("memory_records").upsert(recs, { onConflict: "user_id,id" }); }
   }
   if (kind === "record_edit") { const r = body.record as Memory["records"][number] | undefined; if (r && ID.test(r.id)) await sb.from("memory_records").upsert({ user_id: uid, id: r.id, kind: r.kind, key: String(r.key).slice(0, 120), content: String(r.content).slice(0, 500), source: r.source, confidence: r.confidence, status: r.status, created: r.created, last_confirmed: r.lastConfirmed, expiry: r.expiry, sessions: (r.sessions ?? []).slice(-50), history: (r.history ?? []).slice(-50), updated_at: new Date().toISOString() }, { onConflict: "user_id,id" }); }
+  const MID = /^[A-Za-z0-9-]{4,60}$/; const int = (v: unknown, lo: number, hi: number) => (Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi ? (v as number) : null);
+  if (kind === "checkin") {
+    const c = body.checkin as { id?: string; conv?: string | null; msgId?: string | null; phase?: string; who?: string; scale?: number; values?: Record<string, number>; ts?: string } | undefined;
+    if (!c || !MID.test(String(c.id)) || !["pre", "turn", "post"].includes(String(c.phase)) || !["child", "caregiver"].includes(String(c.who)) || (c.scale !== 4 && c.scale !== 10)) return;
+    const v = c.values ?? {}; const sc = c.scale;
+    await sb.from("checkins").upsert({ id: c.id, user_id: uid, conversation_id: conv, message_id: typeof c.msgId === "string" ? c.msgId.slice(0, 40) : null, phase: c.phase, who: c.who, scale: sc,
+      worry: int(v.worry, 0, sc), confusion: int(v.confusion, 0, sc), confidence: int(v.confidence, 0, sc), understanding: int(v.understanding, 0, sc), ts: c.ts ?? new Date().toISOString() }, { onConflict: "id" });
+  }
+  if (kind === "retention") {
+    const r = body.item as { id?: string; topic?: string; q?: string; conv?: string | null; askedConv?: string | null; createdTurn?: number; dueTurn?: number; createdAt?: string; askedAt?: string; choice?: number; correct?: boolean; gapTurns?: number | null; gapMinutes?: number } | undefined;
+    if (!r || !MID.test(String(r.id)) || typeof r.correct !== "boolean") return;
+    await sb.from("retention_checks").upsert({ id: r.id, user_id: uid, topic: String(r.topic ?? "").slice(0, 40), question: String(r.q ?? "").slice(0, 300), conversation_id: typeof r.conv === "string" ? r.conv.slice(0, 40) : null,
+      asked_conversation: conv, created_turn: int(r.createdTurn, 0, 10000), due_turn: int(r.dueTurn, 0, 10000), created_at: r.createdAt ?? null, asked_at: r.askedAt ?? null, choice: int(r.choice, 0, 10), correct: r.correct,
+      gap_turns: int(r.gapTurns, 0, 10000), gap_minutes: int(r.gapMinutes, 0, 10_000_000) }, { onConflict: "id" });
+  }
   if (kind === "reversal" && typeof body.event === "string" && ID.test(body.event)) await sb.from("adaptation_events").update({ status: "reversed" }).eq("user_id", uid).eq("id", body.event);
 }
