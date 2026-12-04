@@ -79,6 +79,7 @@ export default function VoiceMode({ msgs, busy, young, lang, voice, onAsk, onChe
       {(caption || buttons) && lastBot?.text && phase !== "thinking" && <div className="vcap"><Md text={voice.part?.text && caption ? voice.part.text : lastBot.text.slice(0, 600)} /></div>}
       {buttons && quiz?.reply?.teachback && <div className="vquiz"><p>{quiz.reply.teachback.q.q}</p><div className="row">{quiz.reply.teachback.q.options.map((o, i) => <button key={i} className="btn alt" onClick={() => { quizFor.current = null; setButtons(false); onCheck(quiz, i); }}>{"ABCD"[i]}. {o}</button>)}</div></div>}
     </div>
+    <p className="vdisc">{young ? "Answers are made by a computer and can be wrong. Check with your doctor or nurse." : "Answers are AI-generated and can be wrong. Confirm medical information with your care team."}</p>
     {onFinish && msgs.some(m => m.role === "bot") && <div className="vfoot"><button className="btn alt" onClick={() => { voice.stop(); onFinish(); }}>{finishLabel ?? "Finish"}</button></div>}
   </div>);
 }

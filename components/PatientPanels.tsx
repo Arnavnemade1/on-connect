@@ -1,7 +1,8 @@
 "use client";
 // Panels for looking after one patient, shared by the physician and parent views.
-import { useState } from "react";
-import { BookOpenCheck, Check, CheckCheck, MessageSquare, Save, Sparkles, Wand2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { DictateButton } from "@/components/Voice";
+import { BookOpenCheck, Check, CheckCheck, Lock, MessageSquare, Save, Sparkles, Wand2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { normValue, MEASURES } from "@/lib/quant";
 import { Dumbbells, TrendChart } from "@/components/charts";
@@ -31,17 +32,34 @@ export function Learned({ s }: { s: Sum }) {
 }
 
 export function ContextEditor({ patientId, kind, mine, others, onSaved }: { patientId: string; kind: "physician" | "parent"; mine: PatientCtx | undefined; others: PatientCtx[]; onSaved?: () => void }) {
-  const [dx, setDx] = useState(mine?.diagnosis ?? ""); const [body, setBody] = useState(mine?.body ?? ""); const [msg, setMsg] = useState<string | null>(null);
+  const [dx, setDx] = useState(mine?.diagnosis ?? ""); const [body, setBody] = useState(mine?.body ?? ""); const [culture, setCulture] = useState(mine?.culture ?? ""); const [msg, setMsg] = useState<string | null>(null);
+  const add = (set: (f: (v: string) => string) => void) => (t: string) => set(v => (v.trim() ? v.trimEnd() + " " : "") + t);
   const save = async () => { const sb = supabase(); const { data } = await sb!.auth.getUser(); if (!data.user) return;
-    const { error } = await sb!.from("patient_context").upsert({ patient_id: patientId, author_id: data.user.id, kind, diagnosis: dx.trim() || null, body: body.trim(), updated_at: new Date().toISOString() }, { onConflict: "patient_id,author_id" });
+    const { error } = await sb!.from("patient_context").upsert({ patient_id: patientId, author_id: data.user.id, kind, diagnosis: dx.trim() || null, body: body.trim(), culture: culture.trim() || null, updated_at: new Date().toISOString() }, { onConflict: "patient_id,author_id" });
     setMsg(error ? error.message : "Saved. The patient can read it, and their answers now use it."); onSaved?.(); };
   return (<div className="card"><h2>{kind === "physician" ? "Physician context" : "Parent context"}</h2>
     <p className="muted">Shown on the patient&apos;s profile, where they can read but not edit it. The chat uses it so explanations fit their situation. Don&apos;t include names, dates of birth or record numbers.</p>
-    {others.map(o => <div key={o.author_id} className="ctxother"><b>{o.kind === "physician" ? "Physician" : "Parent"}</b>{o.diagnosis && <span> · {o.diagnosis}</span>}<p>{o.body}</p></div>)}
+    {others.map(o => <div key={o.author_id} className="ctxother"><b>{o.kind === "physician" ? "Physician" : "Parent"}</b>{o.diagnosis && <span> · {o.diagnosis}</span>}<p>{o.body}</p>{o.culture && <p className="muted"><b>Culture and background:</b> {o.culture}</p>}</div>)}
     {kind === "physician" && <><label htmlFor="dx">Diagnosis or procedure context</label><input id="dx" type="text" maxLength={300} value={dx} onChange={e => setDx(e.target.value)} placeholder="e.g. ALL, induction phase; LP with IT chemo planned Tuesday" /></>}
-    <label htmlFor="cb">{kind === "physician" ? "Notes for explanations" : "What would help explanations for your child"}</label>
-    <textarea id="cb" className="big" maxLength={4000} value={body} onChange={e => setBody(e.target.value)} placeholder={kind === "physician" ? "What they've been told, what to emphasize, words to avoid, upcoming procedures…" : "How they like things explained, what worries them, what they've been told…"} />
+    <div className="lblrow"><label htmlFor={"cb-" + kind}>{kind === "physician" ? "Notes for explanations" : "What would help explanations for your child"}</label><DictateButton onText={add(setBody)} /></div>
+    <textarea id={"cb-" + kind} className="big" maxLength={4000} value={body} onChange={e => setBody(e.target.value)} placeholder={kind === "physician" ? "What they've been told, what to emphasize, words to avoid, upcoming procedures…" : "How they like things explained, what worries them, what they've been told…"} />
+    <div className="lblrow"><label htmlFor={"cu-" + kind}>Culture and background <span className="muted">(optional)</span></label><DictateButton onText={add(setCulture)} /></div>
+    <textarea id={"cu-" + kind} rows={3} maxLength={1500} value={culture} onChange={e => setCulture(e.target.value)} placeholder={kind === "parent" ? "Anything about your family's culture, faith, language or traditions that should shape how things are explained: for example food or fasting practices, who makes decisions, words or topics to handle gently." : "Cultural, faith or language considerations relevant to explanations."} />
+    <p className="muted">Onconnect only brings this up when it actually matters for an explanation, never just to mention it.</p>
     <div className="row"><button className="btn" onClick={save}><Save size={15} />Save</button>{msg && <span className="muted" role="status">{msg}</span>}</div></div>);
+}
+
+/** Private notes: only the physician who writes them can read them. Not shown to the patient, parents, the chat or research. */
+export function PrivateNotes({ patientId }: { patientId: string }) {
+  const [body, setBody] = useState(""); const [at, setAt] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null); const [loaded, setLoaded] = useState(false);
+  useEffect(() => { const sb = supabase(); if (!sb) return; sb.from("physician_notes").select("body,updated_at").eq("patient_id", patientId).maybeSingle().then(({ data }) => { if (data) { setBody(data.body); setAt(data.updated_at); } setLoaded(true); }); }, [patientId]);
+  const save = async () => { const sb = supabase(); if (!sb) return; const now = new Date().toISOString();
+    const { error } = await sb.from("physician_notes").upsert({ patient_id: patientId, body: body.trim(), updated_at: now }, { onConflict: "physician_id,patient_id" });
+    setMsg(error ? error.message : "Saved privately."); if (!error) setAt(now); };
+  return (<div className="card privnotes"><h2><Lock size={17} /> Private notes</h2><p className="muted">Only you can see these. They are never shown to the patient or parents, never used by the chat, and never included in research data.</p>
+    <div className="lblrow"><label htmlFor={"pn-" + patientId}>Your notes</label><DictateButton onText={t => setBody(v => (v.trim() ? v.trimEnd() + " " : "") + t)} /></div>
+    <textarea id={"pn-" + patientId} className="big" maxLength={8000} value={body} onChange={e => setBody(e.target.value)} disabled={!loaded} placeholder="Observations, follow-ups, things to remember for the next visit…" />
+    <div className="row"><button className="btn" onClick={save} disabled={!loaded}><Save size={15} />Save notes</button>{at && <span className="muted">Last saved {new Date(at).toLocaleString()}</span>}{msg && <span className="muted" role="status">{msg}</span>}</div></div>);
 }
 
 export function Assignments({ p, canSend, onSent }: { p: Patient; canSend: boolean; onSent?: () => void }) {

@@ -46,7 +46,7 @@ const STATEMENTS: [string, (p: Profile) => Profile][] = [
   ["Please explain medical words when you use them.", p => ({ ...p, format: [...new Set([...p.format, "define" as const])] })],
 ];
 interface Version { ts: string; changes: string[]; }
-const FIELDS: [keyof Profile, string][] = [["role", "Role"], ["age", "Age range"], ["lang", "Language"], ["caregiver", "Caregiver involvement"], ["accessibility", "Accessibility"], ["stage", "Care stage"], ["procedures", "Procedures"], ["diagnosis", "Diagnosis (user-provided)"], ["topics", "Topics"], ["concerns", "Concerns"], ["detail", "Detail"], ["format", "Preferences"], ["notes", "Notes"]];
+const FIELDS: [keyof Profile, string][] = [["role", "Role"], ["age", "Age range"], ["lang", "Language"], ["caregiver", "Caregiver involvement"], ["accessibility", "Accessibility"], ["stage", "Care stage"], ["procedures", "Procedures"], ["diagnosis", "Diagnosis (user-provided)"], ["topics", "Topics"], ["concerns", "Concerns"], ["detail", "Detail"], ["format", "Preferences"], ["notes", "Notes"], ["culture", "Culture and background"]];
 const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") || "none" : typeof v === "string" ? (v.length > 60 ? `${v.length} characters` : v || "none") : String(v ?? "none"));
 
 /** Shows the research panel in chat: how each answer was adapted and measured. Research pages stay research-team only. */
@@ -106,6 +106,10 @@ export default function Setup() {
         <p className="muted">{kid ? "You can tell me anything you want me to know, or skip this. A grown-up can help you type." : <>What you are going through, what you have been told, what confuses you, how you like to learn. It is optional and not a medical record.</>}</p>
         <textarea className="big" value={p.notes ?? ""} maxLength={4000} onChange={e => setP({ ...p, notes: e.target.value })} placeholder="In your own words…" aria-label="Notes for Onconnect" />
         <div className="muted" style={{ textAlign: "right" }}>{(p.notes ?? "").length} / 4000</div>
+        <label htmlFor="culture">{kid ? "About my family (optional)" : "Your culture or background, if it matters to you (optional)"}</label>
+        <textarea id="culture" rows={3} maxLength={1000} value={p.culture ?? ""} onChange={e => setP({ ...p, culture: e.target.value })}
+          placeholder={kid ? "Like a language we speak at home, or things my family does or doesn't do. A grown-up can help." : "For example a language you speak at home, faith or food practices, or how decisions are made in your family."} />
+        <p className="muted">Onconnect only uses this when it really matters for an explanation. It won&apos;t keep bringing it up.</p>
         <p className="muted">Notes go to the AI model with your questions, marked as unverified, so answers can be more relevant.</p></>}
       {step === 5 && <><h2>Review</h2>
         <table><tbody>{FIELDS.map(([k, l]) => <tr key={k}><td className="muted">{l}</td><td>{k === "stage" ? CARE_STAGES.find(s => s[0] === p.stage)?.[1] ?? "none" : k === "procedures" ? (p.procedures ?? []).map(id => TOPICS.find(t => t.id === id)?.title).join(", ") || "none" : k === "topics" ? p.topics.map(id => TOPICS.find(t => t.id === id)?.title).join(", ") || "none" : show(p[k])}</td></tr>)}</tbody></table>

@@ -7,7 +7,7 @@ import { remoteSessions, toCheckin, toRetention, type CheckinRow, type CheckRowL
 import type { Assignment, CareQ } from "@/components/CareTeam";
 import { TOPICS } from "@/lib/content";
 
-export interface PatientCtx { patient_id: string; author_id: string; kind: "physician" | "parent"; diagnosis: string | null; body: string; updated_at: string }
+export interface PatientCtx { patient_id: string; author_id: string; kind: "physician" | "parent"; diagnosis: string | null; body: string; culture?: string | null; updated_at: string }
 export interface Patient {
   id: string; username: string | null; publicId: string | null; age: string | null; type: string; pseudonym: string | null;
   convs: ConvRowLite[]; msgs: MsgRowLite[]; checks: CheckRowLite[]; checkins: CheckinRow[]; retention: RetentionRow[];

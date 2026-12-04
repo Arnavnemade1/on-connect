@@ -9,7 +9,9 @@ import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { formatId, parseIds } from "@/lib/roles";
 
-interface Req { id: string; from_id: string; patient_id: string; kind: "parent" | "physician"; status: string; created_at: string }
+interface Req { id: string; from_id: string; patient_id: string; kind: "parent" | "physician" | "by_patient"; status: string; created_at: string }
+/** Requests this person has to answer. A "by_patient" request is a patient asking a physician (from_id is the physician). */
+const toAnswer = (rs: Req[], me: string) => rs.filter(r => (r.kind === "by_patient" ? r.from_id === me : r.from_id !== me));
 interface Who { user_id: string; username: string | null; public_id: string | null; account_type: string; age_band: string | null }
 const young = (age: string | null | undefined) => age === "3-5" || age === "6-8" || age === "9-12";
 
@@ -34,7 +36,7 @@ export function PendingLinks({ compact = false }: { compact?: boolean }) {
   const load = useCallback(async () => {
     if (!sb || !acct.user) return;
     const [r, f] = await Promise.all([sb.from("link_requests").select("*").eq("status", "pending").neq("from_id", acct.user.id), sb.from("family_links").select("parent_id,child_seen_at").eq("child_id", acct.user.id).is("child_seen_at", null)]);
-    const rs = (r.data ?? []) as Req[]; const fs = (f.data ?? []) as { parent_id: string }[];
+    const rs = toAnswer((r.data ?? []) as Req[], acct.user.id); const fs = (f.data ?? []) as { parent_id: string }[];
     setReqs(rs); setMade(fs); setWho(await names([...rs.map(x => x.from_id), ...rs.map(x => x.patient_id), ...fs.map(x => x.parent_id)]));
   }, [sb, acct.user]);
   useEffect(() => { load(); }, [load]);
@@ -44,9 +46,13 @@ export function PendingLinks({ compact = false }: { compact?: boolean }) {
   const adult = acct.mode === "adult"; const age = acct.row?.age_band;
   return (<div className={"card linkreqs" + (compact ? " compact" : "")} role="region" aria-label="Connection requests"><div className="eyebrow"><Bell size={13} /> Needs your answer</div>
     {made.map(m => <div key={m.parent_id} className="lreq"><Users size={18} /><div><b>{label(who[m.parent_id], "parent")} set up your account.</b><p>{seeText("parent", age, adult)}</p></div><button className="btn sm" onClick={() => seen(m.parent_id)}>OK, got it</button></div>)}
-    {reqs.map(r => { const forChild = r.patient_id !== acct.user!.id; return <div key={r.id} className="lreq">{r.kind === "parent" ? <Users size={18} /> : <Stethoscope size={18} />}<div>
-      <b>{label(who[r.from_id], r.kind)} wants to connect{forChild ? ` with your child ${who[r.patient_id]?.username ?? ""}` : ""} as {r.kind === "parent" ? "a parent" : "a physician"}.</b>
-      <p>{forChild ? seeText(r.kind, who[r.patient_id]?.age_band, false) : seeText(r.kind, age, adult)} Only say yes if you know who this is.</p></div>
+    {reqs.filter(r => r.kind === "by_patient").map(r => <div key={r.id} className="lreq"><UserPlus size={18} /><div>
+      <b>{who[r.patient_id]?.username ?? "A patient"}{who[r.patient_id]?.public_id ? ` (ID ${formatId(who[r.patient_id].public_id)})` : ""} asked you to be their physician.</b>
+      <p>If you accept, you can see their progress, check-ins, questions and conversations, add context and send readings. Accept only if they are your patient.</p></div>
+      <div className="row"><button className="btn sm" disabled={busy} onClick={() => answer(r, true)}><Check size={14} />Accept</button><button className="btn alt sm" disabled={busy} onClick={() => answer(r, false)}><X size={14} />Decline</button></div></div>)}
+    {reqs.filter(r => r.kind !== "by_patient").map(r => { const forChild = r.patient_id !== acct.user!.id; const kind = r.kind as "parent" | "physician"; return <div key={r.id} className="lreq">{kind === "parent" ? <Users size={18} /> : <Stethoscope size={18} />}<div>
+      <b>{label(who[r.from_id], kind)} wants to connect{forChild ? ` with your child ${who[r.patient_id]?.username ?? ""}` : ""} as {kind === "parent" ? "a parent" : "a physician"}.</b>
+      <p>{forChild ? seeText(kind, who[r.patient_id]?.age_band, false) : seeText(kind, age, adult)} Only say yes if you know who this is.</p></div>
       <div className="row"><button className="btn sm" disabled={busy} onClick={() => answer(r, true)}><Check size={14} />Yes, connect</button><button className="btn alt sm" disabled={busy} onClick={() => answer(r, false)}><X size={14} />No</button></div></div>; })}
     {msg && <p className="muted" role="status">{msg}</p>}</div>);
 }
@@ -67,10 +73,11 @@ export function MyCarers() {
   const drop = async (r: { id: string; kind: string }) => { if (!sb || !acct.user) return; if (r.kind === "parent") await sb.from("family_links").delete().eq("parent_id", r.id).eq("child_id", acct.user.id); else await sb.from("physician_links").delete().eq("physician_id", r.id).eq("patient_id", acct.user.id); load(); };
   const share = async (id: string, on: boolean) => { if (!sb || !acct.user) return; await sb.from("family_links").update({ teen_shares_chats: on }).eq("parent_id", id).eq("child_id", acct.user.id); load(); };
   return (<div className="card" id="links"><div className="eyebrow">Your care circle</div><h2>Who is connected to you</h2>
-    <p className="muted">Give your ID to a parent or physician so they can send a request. You decide whether to accept.</p>
+    <p className="muted">Give your ID to a parent or physician so they can send a request (you decide whether to accept), or add your doctor's ID below.</p>
     {rows.length === 0 ? <p className="muted">No one yet.</p> : <ul className="plain carers">{rows.map(r => <li key={r.kind + r.id}>{r.kind === "parent" ? <Users size={16} /> : <Stethoscope size={16} />}<span><b>{label(who[r.id], r.kind)}</b> <span className="muted">{r.kind === "parent" ? "Parent" : "Physician"}</span></span>
       {r.kind === "parent" && teen && <label className="inline"><input type="checkbox" checked={!!r.shares} onChange={e => share(r.id, e.target.checked)} /> Share my chats</label>}
       <button className="btn alt sm" onClick={() => drop(r)}>Disconnect</button></li>)}</ul>}
+    <AddPhysician patientId={acct.user.id} onDone={load} />
     <PendingLinks compact /></div>);
 }
 
@@ -97,7 +104,7 @@ export function AddById({ kind, onDone }: { kind: "parent" | "physician"; onDone
 /** Outgoing requests still waiting, for parents and physicians. */
 export function Outgoing({ refresh }: { refresh?: number }) {
   const acct = useAccount(); const sb = supabase(); const [rows, setRows] = useState<Req[]>([]); const [who, setWho] = useState<Record<string, Who>>({});
-  useEffect(() => { if (!sb || !acct.user) return; sb.from("link_requests").select("*").eq("from_id", acct.user.id).neq("status", "accepted").order("created_at", { ascending: false }).limit(200)
+  useEffect(() => { if (!sb || !acct.user) return; sb.from("link_requests").select("*").eq("from_id", acct.user.id).neq("kind", "by_patient").neq("status", "accepted").order("created_at", { ascending: false }).limit(200)
     .then(async ({ data }) => { const r = (data ?? []) as Req[]; setRows(r); setWho(await names(r.map(x => x.patient_id))); }); }, [sb, acct.user, refresh]);
   if (!rows.length) return null;
   return (<details className="outgoing"><summary>{rows.filter(r => r.status === "pending").length} waiting for an answer{rows.some(r => r.status === "declined") ? `, ${rows.filter(r => r.status === "declined").length} declined` : ""}</summary>
@@ -108,7 +115,28 @@ export function Outgoing({ refresh }: { refresh?: number }) {
 /** Small banner for other pages: "1 connection request". */
 export function LinkBadge() {
   const acct = useAccount(); const [n, setN] = useState(0);
-  useEffect(() => { const sb = supabase(); if (!sb || !acct.user) return; sb.from("link_requests").select("id", { count: "exact", head: true }).eq("status", "pending").neq("from_id", acct.user.id).then(({ count }) => setN(count ?? 0)); }, [acct.user]);
+  useEffect(() => { const sb = supabase(); if (!sb || !acct.user) return; sb.from("link_requests").select("id,from_id,kind,patient_id,status,created_at").eq("status", "pending").then(({ data }) => setN(toAnswer((data ?? []) as Req[], acct.user!.id).length)); }, [acct.user]);
   if (!n) return null;
-  return <Link href="/account#links" className="linkbadge"><Bell size={14} />{n} connection request{n > 1 ? "s" : ""}</Link>;
+  return <Link href={acct.mode === "physician" ? "/physician" : "/account#links"} className="linkbadge"><Bell size={14} />{n} connection request{n > 1 ? "s" : ""}</Link>;
+}
+
+/** A patient (or a parent, for their child) asks a physician to connect by the physician's ID. The physician accepts. */
+export function AddPhysician({ patientId, onDone, forChild }: { patientId: string; onDone?: () => void; forChild?: string | null }) {
+  const sb = supabase(); const acct = useAccount(); const [raw, setRaw] = useState(""); const [busy, setBusy] = useState(false); const [out, setOut] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<Req[]>([]); const [who, setWho] = useState<Record<string, Who>>({});
+  const parsed = parseIds(raw); const kid = !forChild && acct.mode === "child" && young(acct.row?.age_band);
+  const load = useCallback(async () => { if (!sb) return; const { data } = await sb.from("link_requests").select("*").eq("patient_id", patientId).eq("kind", "by_patient").eq("status", "pending");
+    const r = (data ?? []) as Req[]; setWaiting(r); setWho(await names(r.map(x => x.from_id))); }, [sb, patientId]);
+  useEffect(() => { load(); }, [load]);
+  const go = async () => { if (!sb || !parsed.ids.length) return; setBusy(true); setOut(null);
+    const { data, error } = await sb.rpc("request_physicians", { p_ids: parsed.ids, p_patient: forChild ? patientId : null }); setBusy(false);
+    if (error) { setOut(error.message); return; } const d = data as { requested: number; not_found: string[]; already: number };
+    setOut([d.requested ? (kid ? "Sent! Your doctor will say yes on their side." : `Request sent. The physician accepts it on their side.`) : "", d.already ? "Already connected." : "", d.not_found.length ? `No physician with ID ${d.not_found.map(formatId).join(", ")}. Check the number with your doctor.` : ""].filter(Boolean).join(" "));
+    setRaw(""); load(); onDone?.(); };
+  return (<div className="addids addphys"><label htmlFor={"phys-" + patientId}><Stethoscope size={14} /> {kid ? "Your doctor's ID number" : forChild ? `Add ${forChild}'s physician by their ID` : "Add your physician by their ID"}</label>
+    <div className="row"><input id={"phys-" + patientId} type="text" inputMode="numeric" value={raw} onChange={e => setRaw(e.target.value)} placeholder="1234 5678" style={{ maxWidth: 200 }} />
+      <button className="btn sm" onClick={go} disabled={busy || !parsed.ids.length}><UserPlus size={14} />{kid ? "Send" : "Send request"}</button></div>
+    <p className="muted">{kid ? "Ask your doctor for their ID. They will see your chats and how you're doing once they say yes." : "Your physician can find their ID on their Account page. Once they accept, they can see your progress, check-ins, questions and conversations."}</p>
+    {waiting.length > 0 && <ul className="plain">{waiting.map(r => <li key={r.id} className="muted">Waiting for {who[r.from_id]?.username ?? "the physician"}{who[r.from_id]?.public_id ? ` (ID ${formatId(who[r.from_id].public_id)})` : ""} to accept · <button className="linkbtn" onClick={async () => { await sb?.from("link_requests").delete().eq("id", r.id); load(); }}>Cancel</button></li>)}</ul>}
+    {out && <p role="status">{out}</p>}</div>);
 }

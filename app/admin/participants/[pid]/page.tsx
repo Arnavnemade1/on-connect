@@ -4,6 +4,8 @@ import { gate, loadResearch, logAccess, participant } from "@/lib/admin";
 import { beforeAfter, type MsgRow } from "@/lib/adminMetrics";
 import { CARE_STAGES } from "@/lib/engine";
 import Timeline, { type TEvent } from "./Timeline";
+import ConvCharts from "./ConvCharts";
+import type { CheckinRow } from "@/lib/remote";
 
 export const dynamic = "force-dynamic";
 const PROBLEM = /simpl|easier|don'?t (get|understand)|confus|more detail|shorter|longer/i;
@@ -13,6 +15,7 @@ export default async function ParticipantPage({ params }: { params: Promise<{ pi
   const g = await gate(); if (!g.ok) return null; const { pid } = await params;
   const p = await participant(g.ctx, pid); if (!p) notFound(); await logAccess(g.ctx, "view_participant", pid);
   const d = await loadResearch(g.ctx, {}, p.user_id);
+  const { data: ciRows } = await g.ctx.sb.from("checkins").select("*").eq("user_id", p.user_id).order("ts").limit(3000);
   const byId = new Map(d.msgs.map(m => [m.id, m])); const titles = Object.fromEntries(d.conversations.map(c => [c.id, c.title || "Untitled"]));
   const nextUser = (m: MsgRow | undefined) => m ? d.msgs.find(x => x.conversation_id === m.conversation_id && x.role === "user" && x.created_at > m.created_at) : undefined;
   const events: TEvent[] = d.events.map(e => { const msg = e.message_id ? byId.get(e.message_id) : undefined; const nu = nextUser(msg); const ck = d.checks.find(c => c.conversation_id === e.conversation_id && c.ts > e.ts);
@@ -24,6 +27,9 @@ export default async function ParticipantPage({ params }: { params: Promise<{ pi
   return (<>
     <div className="admhead"><div><div className="eyebrow"><Link href="/admin/participants">Participants</Link></div><h1><code>{p.pseudonym}</code></h1>
       <p className="muted">{p.user_type} · ages {p.age_band ?? "–"} · {CARE_STAGES.find(s => s[0] === p.care_stage)?.[1] ?? "care stage not given"} · consented {p.consent_at ? new Date(p.consent_at).toLocaleDateString() : "–"} · {d.conversations.length} sessions · {d.msgs.filter(m => m.role === "assistant").length} AI messages</p></div></div>
+
+    <section className="admsec"><h2>Worry, confusion, confidence and understanding over time</h2><p className="muted">Self-report check-ins on a 0–100 scale. Hover a point for its time and value.</p>
+      <ConvCharts rows={(ciRows ?? []) as CheckinRow[]} titles={titles} /></section>
 
     <section className="admsec"><h2>Adaptation timeline</h2><p className="muted">Every change to this participant&apos;s communication settings, in order.</p>
       <Timeline pid={p.pseudonym} events={events} records={d.records} convTitles={titles} /></section>

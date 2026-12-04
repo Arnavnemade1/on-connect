@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { useProfile } from "@/lib/store";
 import { langOf } from "@/lib/langs";
 
-const SKIP = "script,style,noscript,textarea,code,pre,kbd,svg,[translate='no'],.notranslate,.btext,.umsg,.vheard,.convos,.pmsgs,.heldpre .umsg";
+const BASE_SKIP = "script,style,noscript,textarea,code,pre,kbd,svg,[translate='no'],.notranslate,.umsg,.vheard,.convos,.heldpre .umsg,.btext[data-lang='live']";
 const ATTRS = ["placeholder", "title", "aria-label"] as const;
 const orig = new WeakMap<Node, string>();           // text node → its English text
 const origAttr = new WeakMap<Element, Record<string, string>>();
@@ -21,6 +21,8 @@ function saveCache(code: string, c: Record<string, string>) { try { const keys =
 export default function Translator() {
   const [profile] = useProfile(); const lang = langOf(profile.lang);
   useEffect(() => {
+    // Answers already written in the chosen language are left alone; older answers in another language are translated too.
+    const SKIP = `${BASE_SKIP},.btext[data-lang='${lang.code}']`;
     const html = document.documentElement; html.lang = lang.code; html.dir = lang.rtl ? "rtl" : "ltr";
     // Back to English: restore everything that was translated.
     if (lang.code === "en") {
@@ -56,7 +58,9 @@ export default function Translator() {
       if (inflight || dead || !pending.size) return; inflight = true;
       // Up to four batches at once, so a page in a new language fills in within a few seconds.
       const all = [...pending].filter(x => !tried.has(x)).slice(0, 160); pending.clear(); all.forEach(x => tried.add(x));
-      const chunks: string[][] = []; for (let i = 0; i < all.length; i += 40) chunks.push(all.slice(i, i + 40));
+      const chunks: string[][] = []; let cur: string[] = [], size = 0;   // about 40 strings or 5,000 characters per request
+      for (const x of all) { if (cur.length && (cur.length >= 40 || size + x.length > 5000)) { chunks.push(cur); cur = []; size = 0; } cur.push(x); size += x.length; }
+      if (cur.length) chunks.push(cur);
       await Promise.all(chunks.map(async batch => {
         try {
           const r = await fetch("/api/translate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: lang.code, strings: batch }) });

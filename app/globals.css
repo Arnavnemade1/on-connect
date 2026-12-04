@@ -807,3 +807,47 @@ html[data-young] .composer .fine,html[data-young] .empty .hint{font-size:.6875re
 .acctinfo{border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:1fr auto;gap:12px 24px;align-items:start}
 .acctinfo ul{margin:0;padding-left:18px;color:var(--muted);font-size:var(--t2);line-height:1.6}.acctlinks{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:340px}
 @media(max-width:640px){.acctcopy{align-items:flex-start;text-align:left}.acctinfo{grid-template-columns:1fr}.acctlinks{justify-content:flex-start}}
+.lblrow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}.lblrow label{margin:0}
+.dictate{display:inline-flex;align-items:center;gap:8px}.dictate .rec-on{border-color:var(--c-coral);color:var(--c-coral)}
+.privnotes{border-left:4px solid var(--c-violet)}
+.vdisc{font-size:.6875rem;color:var(--muted);text-align:center;margin:4px 16px 0;line-height:1.4}
+.empty h1.small{font-size:var(--t4);margin-top:8px}.typeinstead{display:block;margin:10px auto 0;font-size:var(--t2)}
+.pagetop{display:flex;justify-content:flex-end;padding:12px 24px 0;max-width:1180px;margin:0 auto;width:100%}
+@media(max-width:900px){.pagetop{display:none}}
+.topbar .langsel{max-width:110px}
+
+/* ---------- v0.9.2 mobile pass (phones ≤ 640px, tablets ≤ 900px) ---------- */
+@media(max-width:900px){
+  /* grids never grow wider than the screen because of long content */
+  .admsec.two,.admsec.three,.admcols,.tlgrid,.grid3,.two,.dashgrid,.simgrid,.anat,.aicols{grid-template-columns:minmax(0,1fr)!important}
+  .admsec>*,.dashgrid>*,.two>*,.simgrid>*{min-width:0}
+  /* research admin: one scrolling row of tabs instead of a tall block */
+  .admbar{gap:8px}.admnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;order:3;-webkit-overflow-scrolling:touch}.admnav::-webkit-scrollbar{display:none}.admnav a{white-space:nowrap;flex:0 0 auto}
+  /* chat header: icons only, scroll sideways if it still doesn't fit */
+  .chathead{overflow-x:auto;scrollbar-width:none;gap:2px}.chathead::-webkit-scrollbar{display:none}.chathead>*{flex:0 0 auto}
+  .chathead .vtoggle span,.savedpill{font-size:0}.chathead .vtoggle span{display:none}.savedpill svg{font-size:initial}
+  .drawer{width:100%!important;max-width:100%}
+}
+@media(max-width:640px){
+  .page{padding:16px 16px 40px}.pagein>h1,.empty h1{font-size:2rem;line-height:1.15}.pagein h2{font-size:var(--t4)}
+  .empty{padding-top:24px}.empty .bigmark{margin-bottom:12px}.empty .lede{font-size:var(--t3)}
+  .sugg{gap:8px}.sugg button{font-size:var(--t2);padding:8px 12px}
+  .card{padding:16px;border-radius:16px}
+  .row{flex-wrap:wrap}.row>.btn{flex:0 1 auto}
+  .umsg>div{max-width:88%}.bmsg{gap:8px}.bmsg .av{display:none}
+  .acts{flex-wrap:wrap;row-gap:6px}.acts .sep{display:none}
+  .composer{padding-bottom:max(10px,env(safe-area-inset-bottom))}.fine{font-size:.625rem!important}
+  .finishrow{flex-wrap:wrap;justify-content:center}
+  .kpi{grid-template-columns:1fr 1fr!important}.ptstats{grid-template-columns:1fr 1fr}
+  table{font-size:var(--t1)}.wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{white-space:nowrap;flex:0 0 auto}
+  .childcard .cchead{flex-direction:column;align-items:flex-start;gap:4px}
+  .lblrow{align-items:center}
+  .talkbig{width:150px;height:150px}
+  .heldpre{margin-top:8px}.empty h1.small{font-size:var(--t4)}
+  .vmode .vorb{width:180px;height:180px}
+  .defpop{max-width:calc(100vw - 16px)}
+  input,select,textarea{font-size:16px}   /* stops iOS zooming into fields */
+  .acctinfo{grid-template-columns:1fr}
+}
+@media(max-width:640px){.empty .hint{display:none}}

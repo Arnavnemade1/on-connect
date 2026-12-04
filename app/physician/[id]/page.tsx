@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
 import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
 import { formatId } from "@/lib/roles";
-import { AiReview, Assignments, Chats, ContextEditor, Learned, Progress, Questions } from "@/components/PatientPanels";
+import { AiReview, Assignments, Chats, ContextEditor, Learned, PrivateNotes, Progress, Questions } from "@/components/PatientPanels";
 
 export default function PatientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params); const acct = useAccount(); const [p, setP] = useState<Patient | null | undefined>(undefined);
@@ -37,6 +37,7 @@ export default function PatientPage({ params }: { params: Promise<{ id: string }
     <Progress s={s} />
     <div className="dashgrid"><Learned s={s} /><AiReview p={p} s={s} /></div>
     <ContextEditor patientId={p.id} kind="physician" mine={p.context.find(c => c.author_id === acct.user?.id)} others={p.context.filter(c => c.author_id !== acct.user?.id)} onSaved={load} />
+    <PrivateNotes patientId={p.id} />
     <Assignments p={p} canSend onSent={load} />
     <Questions p={p} canAnswer onAnswered={load} />
     <Chats p={p} hiddenNote="No saved conversations yet." /></>);

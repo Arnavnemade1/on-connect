@@ -56,10 +56,11 @@ interface Live { id: string; text: string; status: string; committed: boolean; }
 interface Health { ok: boolean; status: string; model: string; }
 
 /** One assistant bubble. While `animate` is on, text is revealed smoothly as it streams in. */
-function Bubble({ text, animate, rtl, onTick, onCaughtUp }: { text: string; animate: boolean; rtl: boolean; onTick: () => void; onCaughtUp: () => boolean | void }) {
+function Bubble({ text, animate, rtl, lang, onTick, onCaughtUp }: { text: string; animate: boolean; rtl: boolean; lang: string; onTick: () => void; onCaughtUp: () => boolean | void }) {
   const shown = useSmooth(text, animate, onCaughtUp);
   useEffect(onTick, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="btext" dir={rtl ? "rtl" : "auto"}><Md text={shown} />{animate && <span className="caret" aria-hidden />}</div>;
+  // data-lang tells the interface translator which language this answer is already in (answers in another language are translated).
+  return <div className="btext" data-lang={animate ? "live" : lang} dir={rtl ? "rtl" : "auto"}><Md text={shown} />{animate && <span className="caret" aria-hidden />}</div>;
 }
 
 export default function Chat() {
@@ -94,12 +95,13 @@ export default function Chat() {
   useEffect(checkHealth, [checkHealth]);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
   // Context the patient's physician or parent added to their profile goes with each question (the patient can read it, not edit it).
-  useEffect(() => { const sb = supabase(); if (!sb || !sync.user || !patient) { setCare([]); return; } sb.from("patient_context").select("kind,diagnosis,body").eq("patient_id", sync.user.id).then(({ data }) => setCare((data ?? []) as CareContext[])); }, [sync.user, patient]);
+  useEffect(() => { const sb = supabase(); if (!sb || !sync.user || !patient) { setCare([]); return; } sb.from("patient_context").select("kind,diagnosis,body,culture").eq("patient_id", sync.user.id).then(({ data }) => setCare((data ?? []) as CareContext[])); }, [sync.user, patient]);
   useEffect(() => { setFinish(false); }, [activeId]);
   // Voice mode has no typing animation to signal "answer finished", so release the answer as soon as it is saved;
   // otherwise the page would stay busy and voice mode would wait forever instead of speaking.
   useEffect(() => { if (voiceMode && live?.committed) setLive(null); }, [voiceMode, live?.committed]);
-  const [held, setHeld] = useState<string | null>(null);   // first question, waiting for the quick "before we start" check-in
+  const [held, setHeld] = useState<string | null>(null);
+  const [typing, setTyping] = useState(false);   // young children: typing box shown instead of the big talk button   // first question, waiting for the quick "before we start" check-in
   const addFiles = async (list: FileList | null) => { if (!list) return; for (const f of Array.from(list).slice(0, 4 - files.length)) { const r = await readUpload(f); if (typeof r === "string") say(r); else setFiles(fs => [...fs, r].slice(0, 4)); } if (fileRef.current) fileRef.current.value = ""; };
   const dict = useDictation(onDictated, lang.code);
 
@@ -233,7 +235,7 @@ export default function Chat() {
       {busy ? <button type="button" className="send stopbtn" onClick={stop} aria-label="Stop answering"><Square size={13} fill="currentColor" /></button> : <button className="send" disabled={!input.trim()} aria-label="Send"><ArrowUp size={19} /></button>}
     </form>
     {patient && answersSoFar.length > 0 && !finish && <div className="finishrow"><button type="button" className="finishbtn" onClick={startFinish} disabled={busy}><Flag size={15} />{fin.button}</button>{fin.hint && <span className="muted">{fin.hint}</span>}</div>}
-    <div className="fine">{msgs.length > 0 && <span className="hlhint">{highlightHint(aud)} · </span>}{aud === "physician" ? "Information retrieval from the listed sources. Verify against current guidelines." : "General education only, not advice about your own care. Draft content pending clinician review."}</div>
+    <div className="fine">{msgs.length > 0 && <span className="hlhint">{highlightHint(aud)} · </span>}{aud === "physician" ? "AI-generated summaries of the listed sources. Verify against current guidelines." : young ? "Answers are made by a computer and can be wrong. Check with your doctor or nurse." : "Answers are AI-generated and can be wrong. Confirm medical information with your care team. General education, not advice about your own care."}</div>
   </div></div>);
 
   return (<div className="chatwrap">
@@ -253,12 +255,15 @@ export default function Chat() {
     {voiceMode ? <VoiceMode msgs={msgs} busy={busy} young={young} lang={lang} voice={voice} say={say} onAsk={t => send(t, null, null, true)} onCheck={onCheck} onExit={() => setVoiceMode(false)}
         onFinish={patient ? () => { setVoiceMode(false); startFinish(); } : undefined} finishLabel={fin.button} />
     : items.length === 0 ? <div className="empty"><div className="col760">
-      <div className="bigmark" /><h1>{young ? "Hi! What do you want to know?" : aud === "parent" ? "Ask about your child's care" : aud === "physician" ? "Find and summarize information" : "What would you like to understand?"}</h1>
-      <p className="lede">{young ? "You can talk to me or type." : aud === "physician" ? "Answers drawn from the approved content and verified sources, with citations." : aud === "parent" ? "Clear, sourced information for parents and caregivers." : "Explanations adapted to you, with a clear record of how."}</p>
-      {young && <button className="talkbig" onClick={() => setVoiceMode(true)}><Mic size={40} /><span>Tap to talk</span></button>}
+      {!held && <div className="bigmark" />}<h1 className={held ? "small" : ""}>{young ? "Hi! What do you want to know?" : aud === "parent" ? "Ask about your child's care" : aud === "physician" ? "Find and summarize information" : "What would you like to understand?"}</h1>
+      {!held && <p className="lede">{young ? (typing ? "Type your question below." : "Tap the button and ask me anything.") : aud === "physician" ? "Answers drawn from the approved content and verified sources, with citations." : aud === "parent" ? "Clear, sourced information for parents and caregivers." : "Explanations adapted to you, with a clear record of how."}</p>}
+      {/* Young children get one main way in at a time: the big talk button, or the typing box. */}
+      {young && !held && !typing && <><button className="talkbig" onClick={() => setVoiceMode(true)}><Mic size={40} /><span>Tap to talk</span></button>
+        <button className="linkbtn typeinstead" onClick={() => { setTyping(true); setTimeout(() => ta.current?.focus(), 50); }}>Or type instead</button></>}
       {held ? <div className="heldpre"><div className="umsg"><div>{held}</div></div>
         <CheckInCard phase="pre" measures={PRE_MEASURES} who={who} conv={convId} msgId={null} onDone={c => { saveCheckin(c); const q = held; setHeld(null); send(q, null, null, false, c.id); }} onSkip={() => { const q = held; setHeld(null); send(q, null, null, false, "skip"); }} /></div> : <>
-      {composerEl}
+      {(!young || typing) && composerEl}
+      {young && typing && <button className="linkbtn typeinstead" onClick={() => setTyping(false)}>Talk instead</button>}
       <div className="sugg">{SUGGEST[young ? "young" : aud === "adult" || aud === "parent" || aud === "physician" ? aud : "child"].map(([t, I]) => <button key={t} onClick={() => send(t)}><I size={16} />{t}</button>)}</div></>}
       {!young && !held && <p className="hint">{highlightHint(aud)} · Press <kbd>/</kbd> to type · <kbd>Esc</kbd> stops an answer</p>}</div></div> : <>
     <div className="scroll" ref={scroller} onMouseUp={onSel} onScroll={() => { const el = scroller.current!; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; setAway(a => { const v = !stick.current; return v === a ? a : v; }); }}><div className="col760">
@@ -267,7 +272,7 @@ export default function Chat() {
           <div className="av" />
           <div className="bbody" onClick={() => m.reply && setSel(m.id)}>
             {m.id === live?.id && !live.text ? <div className="thinking"><span>{live.status}…</span></div>
-              : <Bubble text={m.id === live?.id ? live.text : m.text} animate={m.id === live?.id} rtl={langOf(m.reply?.lang).rtl ?? false} onTick={toBottom} onCaughtUp={() => { if (!live?.committed) return false; finished(m as Msg); return true; }} />}
+              : <Bubble text={m.id === live?.id ? live.text : m.text} animate={m.id === live?.id} lang={m.reply?.lang ?? "en"} rtl={langOf(m.reply?.lang).rtl ?? false} onTick={toBottom} onCaughtUp={() => { if (!live?.committed) return false; finished(m as Msg); return true; }} />}
             {m.stopped && <div className="muted" style={{ marginTop: 6, fontSize: "var(--t1)" }}>Stopped</div>}
             {m.reply && m.id !== live?.id && <>
               {patient && <AdaptLine events={m.reply.events ?? []} statusOf={statusOf} onUndo={id => undo(id, m.id)} />}

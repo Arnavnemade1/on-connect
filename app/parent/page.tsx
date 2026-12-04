@@ -9,7 +9,7 @@ import { Link2, Plus, Stethoscope } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useSync } from "@/components/SyncProvider";
 import { useAccount, refreshAccount } from "@/lib/account";
-import { AddById, Outgoing, PendingLinks } from "@/components/Links";
+import { AddById, AddPhysician, Outgoing, PendingLinks } from "@/components/Links";
 import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
 import { Assignments, Chats, ContextEditor, Learned, Progress, Questions } from "@/components/PatientPanels";
 import { formatId, usernameOk } from "@/lib/roles";
@@ -27,6 +27,7 @@ function ChildCard({ c, me, docs, onChange }: { c: Patient; me: string; docs: st
     {tab === "readings" && <Assignments p={c} canSend={false} />}
     {tab === "questions" && <Questions p={c} canAnswer={false} />}
     {tab === "chats" && <Chats p={c} hiddenNote={teenBand(c.age) ? "Their chats are private unless they turn on sharing. Teens choose whether to share chats; you can still see how they're doing." : "No saved conversations yet."} />}
+    {tab === "context" && <AddPhysician patientId={c.id} forChild={c.username ?? "your child"} onDone={onChange} />}
     {tab === "context" && <ContextEditor patientId={c.id} kind="parent" mine={c.context.find(x => x.author_id === me)} others={c.context.filter(x => x.author_id !== me)} onSaved={onChange} />}
   </div>);
 }

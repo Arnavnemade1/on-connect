@@ -6,6 +6,12 @@ import { Activity, Bone, BookOpen, Bookmark, Calculator, ChartLine, ChevronDown,
 import { useChat } from "@/lib/chat";
 import { useAccount } from "@/lib/account";
 import { LANGS } from "@/lib/langs";
+
+/** The language menu at the top of every page (the chat has its own in its header). It changes the whole interface and the answers. */
+function LangSelect() {
+  const [profile, setProfile] = useProfile();
+  return <select className="langsel" translate="no" value={profile.lang ?? "en"} onChange={e => setProfile(p => ({ ...p, lang: e.target.value }))} aria-label="Language" title="Language for the app and answers">{LANGS.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}</select>;
+}
 import { useProfile } from "@/lib/store";
 import { formatId, type Mode } from "@/lib/roles";
 import { THEMES, readTheme, resolveTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
@@ -89,14 +95,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className={"tsw " + t.id} aria-hidden /><span><b>{t.label}</b><em>{t.hint}</em></span>{theme === t.id && <Check size={14} />}</button>)}</div>}</div>
         <button className="ib lbl" onClick={() => setSize(s => Math.max(85, s - 10))} aria-label="Smaller text">A−</button>
         <button className="ib lbl" onClick={() => setSize(s => Math.min(135, s + 10))} aria-label="Larger text">A+</button>
-        <select className="langmini lbl" translate="no" value={profile.lang ?? "en"} onChange={e => setProfile(p => ({ ...p, lang: e.target.value }))} aria-label="Language" title="Language for the app and answers">{LANGS.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}</select>
         <span className="lbl grow" />{acct.publicId ? <Link href="/account" className="idchip lbl" title="Your ID. Share it with your parent or care team to connect.">ID {formatId(acct.publicId)}</Link> : <span className="tag lbl" title="Not a medical device. Draft content.">prototype</span>}
       </div>
     </aside>
     {side && <div className="scrim" onClick={() => setSide(false)} />}
     <div className="mainpane" id="main" tabIndex={-1}>
-      <div className="topbar"><button className="ib" onClick={() => setSide(true)} aria-label="Open menu"><Menu size={18} /></button><Link href="/" className="logo"><span className="mark"><i /></span>Onconnect</Link><span className="grow" /><button className="ib" onClick={startChat} aria-label="New chat"><Plus size={18} /></button></div>
-      {isChat ? children : <div className="page"><div className="pagein">{locked ? <div className="card"><div className="eyebrow">Research team only</div><h1>This page is for the research team</h1><p>Research reports, logs and analyses are only shown to approved research team accounts.</p><Link className="btn" href="/dashboard">Back to my dashboard</Link></div> : children}</div><footer className="foot">Onconnect is a research prototype for general education. It does not replace your doctors, nurses, or other healthcare professionals. Content is draft and pending clinician review. {acct.signedIn ? "Your data is saved to your account." : "Data stays in this browser."}</footer></div>}
+      <div className="topbar"><button className="ib" onClick={() => setSide(true)} aria-label="Open menu"><Menu size={18} /></button><Link href="/" className="logo"><span className="mark"><i /></span>Onconnect</Link><span className="grow" />{!isChat && <LangSelect />}<button className="ib" onClick={startChat} aria-label="New chat"><Plus size={18} /></button></div>
+      {isChat ? children : <div className="page"><div className="pagetop"><LangSelect /></div><div className="pagein">{locked ? <div className="card"><div className="eyebrow">Research team only</div><h1>This page is for the research team</h1><p>Research reports, logs and analyses are only shown to approved research team accounts.</p><Link className="btn" href="/dashboard">Back to my dashboard</Link></div> : children}</div><footer className="foot">Onconnect is a research prototype for general education. It does not replace your doctors, nurses, or other healthcare professionals. Content is draft and pending clinician review. {acct.signedIn ? "Your data is saved to your account." : "Data stays in this browser."}</footer></div>}
     </div>
     {pal && <div className="overlay" onClick={() => setPal(false)}><div className="pal" role="dialog" aria-label="Jump to" onClick={e => e.stopPropagation()}>
       <div className="palin"><Search size={16} /><input autoFocus type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Jump to a page…" aria-label="Jump to" onKeyDown={e => { if (e.key === "Enter" && items[0]) go(items[0][0]); }} /></div>

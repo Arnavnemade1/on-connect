@@ -13,7 +13,7 @@ export type CareStage = "" | "newly_diagnosed" | "testing" | "imaging" | "pre_pr
 export const CARE_STAGES: [CareStage, string][] = [["newly_diagnosed", "Newly diagnosed"], ["testing", "Diagnostic testing"], ["imaging", "Imaging"], ["pre_procedure", "Before a procedure"], ["procedure", "Procedure"], ["post_procedure", "After a procedure"], ["treatment", "Treatment"], ["hospital", "In hospital"], ["follow_up", "Follow-up and survivorship"]];
 export interface Profile {
   role: Role; age: Level; detail: "short" | "balanced" | "detailed"; format: ("steps" | "examples" | "define" | "check")[];
-  topics: string[]; concerns: string[]; notes: string; updatedAt: string; lang?: string;
+  topics: string[]; concerns: string[]; notes: string; updatedAt: string; lang?: string; culture?: string;
   stage?: CareStage; procedures?: string[]; diagnosis?: string; accessibility?: string; caregiver?: "yes" | "sometimes" | "no" | "";
 }
 export const DEFAULT_PROFILE: Profile = { role: "child", age: "9-12", detail: "balanced", format: ["define", "examples"], topics: [], concerns: [], notes: "", updatedAt: "", lang: "en", stage: "", procedures: [], diagnosis: "", accessibility: "", caregiver: "" };

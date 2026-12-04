@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CircleHelp, Clock, Send, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useAccount } from "@/lib/account";
-import { AddById, Outgoing } from "@/components/Links";
+import { AddById, Outgoing, PendingLinks } from "@/components/Links";
 import { flags, loadPatients, summarize, type Patient } from "@/lib/patients";
 import { formatId } from "@/lib/roles";
 import { TOPICS } from "@/lib/content";
@@ -26,6 +26,8 @@ export default function PhysicianHome() {
     const { error } = await sb.from("assignments").insert(sel.map(id => ({ patient_id: id, author_id: acct.user!.id, title: bulk.title.trim(), body: bulk.body.trim(), topic_id: bulk.topic || null, words })));
     setMsg(error ? error.message : `Sent to ${sel.length} patient${sel.length > 1 ? "s" : ""}.`); if (!error) { setBulk({ title: "", body: "", topic: "" }); setSel([]); setTick(t => t + 1); } };
   return (<><div className="eyebrow">Physician</div><h1>My patients</h1>
+    <p className="muted">Your physician ID is <b>{formatId(acct.publicId)}</b>. Patients can enter it to ask you to connect; you accept below.</p>
+    <PendingLinks key={tick} />
     <div className="kpi"><div><b>{rows.length}</b><span>Patients</span></div><div><b>{rows.filter(r => r.f.some(f => f.level === "high")).length}</b><span>Need attention</span></div><div><b>{openQs}</b><span>Unanswered questions</span></div><div><b>{rows.reduce((n, r) => n + r.p.assignments.filter(a => a.status === "skimmed").length, 0)}</b><span>Readings skimmed</span></div></div>
     {openQs > 0 && <p><Link href="/physician/questions"><CircleHelp size={14} /> Answer {openQs} question{openQs > 1 ? "s" : ""}</Link></p>}
     <div className="card"><h2>Add patients</h2><AddById kind="physician" onDone={() => setTick(t => t + 1)} /><Outgoing refresh={tick} /></div>

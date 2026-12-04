@@ -4,6 +4,7 @@
 // for non-English answers, or when offline. Dictation records 16 kHz WAV on the device and transcribes it on the server.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chunks, speakable, wav, VOICES as VOICE_LIST, type VoiceId } from "@/lib/voice";
+import { Loader2, Mic, Square } from "lucide-react";
 
 export interface VoicePrefs { voice: VoiceId; rate: number; auto: boolean; engine: "model" | "device"; }
 export const DEFAULT_VOICE: VoicePrefs = { voice: "marin", rate: 1, auto: false, engine: "model" };
@@ -122,4 +123,13 @@ export function VoiceSettings({ young }: { young: boolean }) {
     <input id="vrate" type="range" min={0.75} max={1.25} step={0.05} value={p.rate} onChange={e => set({ rate: +e.target.value })} />
     <label className="inline"><input type="checkbox" checked={p.auto} onChange={e => set({ auto: e.target.checked })} /> Read each answer out loud automatically</label>
   </div>);
+}
+
+/** A small "Dictate" button for any text box: tap, talk, tap again; the words are added to the end of the box. */
+export function DictateButton({ onText, lang = "en", label = "Dictate" }: { onText: (t: string) => void; lang?: string; label?: string }) {
+  const [note, setNote] = useState<string | null>(null);
+  const d = useDictation(useCallback((t: string, n?: string) => { if (t) onText(t); setNote(n ?? null); }, [onText]), lang);
+  return (<span className="dictate"><button type="button" className={"btn alt sm" + (d.state === "recording" ? " rec-on" : "")} onClick={d.toggle} disabled={d.state === "working"} aria-pressed={d.state === "recording"}
+    title={d.state === "recording" ? "Tap to stop" : "Speak instead of typing"}>{d.state === "working" ? <Loader2 size={14} className="spin" /> : d.state === "recording" ? <Square size={12} fill="currentColor" /> : <Mic size={14} />}
+    {d.state === "recording" ? `Stop (0:${String(d.secs).padStart(2, "0")})` : d.state === "working" ? "Writing it down…" : label}</button>{note && <span className="muted">{note}</span>}</span>);
 }
