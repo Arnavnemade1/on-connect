@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const pick = kind === "all" ? sets : { [kind]: sets[kind] ?? [] };
   await logAccess(g.ctx, "export", kind, { format, rows: Object.values(pick).reduce((s, a) => s + a.length, 0) });
   const stamp = new Date().toISOString().slice(0, 10);
-  if (format === "json") return new NextResponse(JSON.stringify({ exported: new Date().toISOString(), note: "Pseudonymized Onconnect research export. Internal measurements; not clinical measures.", ...pick }, null, 2), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="onconnect-${kind}-${stamp}.json"` } });
+  if (format === "json") return new NextResponse(JSON.stringify({ exported: new Date().toISOString(), note: "Pseudonymized OncoVerse research export. Internal measurements; not clinical measures.", ...pick }, null, 2), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="oncoverse-${kind}-${stamp}.json"` } });
   const rows = Object.values(pick)[0] ?? []; const cols = rows.length ? Object.keys(rows[0]) : []; const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  return new NextResponse([cols.join(","), ...rows.map(r => cols.map(c => esc(r[c])).join(","))].join("\n"), { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="onconnect-${kind}-${stamp}.csv"` } });
+  return new NextResponse([cols.join(","), ...rows.map(r => cols.map(c => esc(r[c])).join(","))].join("\n"), { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="oncoverse-${kind}-${stamp}.csv"` } });
 }

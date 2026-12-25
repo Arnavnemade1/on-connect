@@ -4,13 +4,13 @@ import AdminNav from "./nav";
 import { displayName } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Onconnect Research Admin" };
+export const metadata = { title: "OncoVerse Research Admin" };
 
 /** The Research Admin backend (spec 21.3): a separate interface. Access is decided on the server for every request. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const g = await gate();
   return (<div className="adm">
-    <header className="admbar"><Link href="/admin" className="logo"><span className="mark"><i /></span>Onconnect <span className="admtag">Research Admin</span></Link>{g.ok && <AdminNav />}<span className="grow" />
+    <header className="admbar"><Link href="/admin" className="logo"><span className="mark"><i /></span>OncoVerse <span className="admtag">Research Admin</span></Link>{g.ok && <AdminNav />}<span className="grow" />
       {g.ok && <span className="muted admwho">{displayName(g.ctx.email)} · {g.ctx.role}</span>}<Link href="/chat" className="pbtn dark sm">Patient app</Link></header>
     <main className="admmain">{g.ok ? children : <div className="admgate">
       <h1>{g.reason === "signed_out" ? "Sign in to continue" : g.reason === "not_configured" ? "The backend is not connected" : "You do not have research access"}</h1>

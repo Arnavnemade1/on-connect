@@ -6,7 +6,7 @@ const items = [...src.matchAll(/\{ id: "([^"]+)", title: "[^"]*", org: "[^"]*", 
 const title = html => { const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i); return m ? m[1].replace(/\s+/g, " ").trim().slice(0, 120) : ""; };
 const results = [];
 for (const it of items) {
-  try { const r = await fetch(it.url, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 OnconnectSourceCheck/1.0" }, signal: AbortSignal.timeout(20000) }); const body = await r.text(); results.push({ id: it.id, url: it.url, status: r.status, finalUrl: r.url, title: title(body) }); }
+  try { const r = await fetch(it.url, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 OncoVerseSourceCheck/1.0" }, signal: AbortSignal.timeout(20000) }); const body = await r.text(); results.push({ id: it.id, url: it.url, status: r.status, finalUrl: r.url, title: title(body) }); }
   catch (e) { results.push({ id: it.id, url: it.url, status: 0, finalUrl: "", title: "", error: String(e?.name ?? e) }); }
   process.stdout.write(`${results.at(-1).status} ${it.id}\n`);
 }

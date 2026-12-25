@@ -16,7 +16,7 @@ export default function Feelings() {
   const L = [["Breathe in", 1.3], ["Hold", 1.3], ["Breathe out", 1]] as const;
   const tabs = [["checkin", "Check-in"], ["history", "History"], ["breathe", "Breathe"], ["ground", "Grounding"], ["journal", "Journal"], ["talk", "Talk to a trusted adult"]];
   return (<><div className="eyebrow">My feelings</div><h1>How are you doing?</h1>
-    <p className="muted" style={{ maxWidth: 640 }}>This space is optional. These activities are not therapy and Onconnect does not diagnose feelings. If you feel very upset or unsafe, tell a trusted adult right away.</p>
+    <p className="muted" style={{ maxWidth: 640 }}>This space is optional. These activities are not therapy and OncoVerse does not diagnose feelings. If you feel very upset or unsafe, tell a trusted adult right away.</p>
     <div className="tabs" style={{ marginTop: 14 }}>{tabs.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === "checkin" && <div className="card"><h2>Check in</h2><div className="chips">{FEELINGS.map(f => <button key={f[1]} className={"chip" + (em?.[1] === f[1] ? " on" : "")} onClick={() => setEm(f)}><Face label={f[1]} />{f[1]}</button>)}</div>
       <label>What is it about? (optional)</label><div className="chips">{CONCERNS.map(c => <button key={c} className={"chip" + (con === c ? " on" : "")} onClick={() => setCon(con === c ? "" : c)}>{c}</button>)}</div>

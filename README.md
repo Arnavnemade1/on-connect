@@ -1,8 +1,8 @@
-# Onconnect
+# OncoVerse
 
-Clear, sourced explanations of pediatric and adult cancer procedures, adapted to the reader. Onconnect is a prototype that helps patients, parents and caregivers understand what is happening, notices when someone is stressed or confused, and connects them with the people who can answer their questions.
+Clear, sourced explanations of pediatric and adult cancer procedures, adapted to the reader. OncoVerse is a prototype that helps patients, parents and caregivers understand what is happening, notices when someone is stressed or confused, and connects them with the people who can answer their questions.
 
-> **Prototype.** Content is a draft pending clinician review. Onconnect is general education, not medical advice. It will not diagnose, give doses or discuss prognosis, and it is not a substitute for the care team.
+> **Prototype.** Content is a draft pending clinician review. OncoVerse is general education, not medical advice. It will not diagnose, give doses or discuss prognosis, and it is not a substitute for the care team.
 
 ## Who it is for
 

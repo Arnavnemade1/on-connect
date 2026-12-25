@@ -23,7 +23,7 @@ const FLOW = ["Remove names, contact details, record numbers and full dates (on 
 
 export default function Method() {
   return (<>
-    <div className="eyebrow">Research · Method</div><h1>How Onconnect decides how to explain</h1>
+    <div className="eyebrow">Research · Method</div><h1>How OncoVerse decides how to explain</h1>
     <p>One central engine coordinates eleven components. The language model only writes the words. Who it writes for, how much, in what order and with which sources is decided before it is called, and checked after.</p>
     <div className="card"><h2>Components</h2><div className="wrap"><table><tbody>{COMPONENTS.map(([c, d]) => <tr key={c}><td><b>{c}</b></td><td className="muted">{d}</td></tr>)}</tbody></table></div></div>
     <div className="card"><h2>What happens to every message</h2><ol className="plain">{FLOW.map(s => <li key={s}>{s}</li>)}</ol><p className="muted">Each step appears, with its real inputs and results, in the Algorithm tab of the research panel and in the session report.</p></div>

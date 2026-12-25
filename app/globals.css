@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Onconnect design system v1
+   OncoVerse design system v1
    Calm, clinical-warm, premium. Tokens first, then base, layout, components, chat, research.
    ========================================================================== */
 :root{
@@ -45,7 +45,7 @@ a.card,.col.link{text-decoration:none;color:inherit;transition:border-color .15s
 .chips,.row{display:flex;flex-wrap:wrap;gap:8px}.row{margin-top:12px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer;font:500 var(--t2) var(--sans);color:var(--ink);transition:border-color .15s,background .15s}.chip:hover{border-color:var(--blue);background:var(--soft)}
 .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
-input[type=text],input[type=number],input[type=email],textarea,select{width:100%;padding:8px 12px;border:1px solid var(--line2);border-radius:8px;font:inherit;background:var(--card);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+input[type=text],input[type=number],input[type=email],input[type=password],input[type=tel],textarea,select{width:100%;padding:8px 12px;border:1px solid var(--line2);border-radius:8px;font:inherit;background:var(--card);color:var(--ink);transition:border-color .15s,box-shadow .15s}
 input:focus,textarea:focus,select:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
 input[type=checkbox],input[type=radio]{accent-color:var(--blue);width:auto}
 input[type=range]{width:100%;accent-color:var(--blue)}
@@ -238,7 +238,7 @@ pre.algo{background:var(--soft);border:1px solid var(--line);border-radius:12px;
 .kpi{border:0;border-radius:0;background:none;border-top:1px solid var(--line);margin:32px 0 56px;overflow:visible}
 .kpi div{padding:24px 24px 0 0;border-left:0}.kpi b{font:400 var(--t5)/1 var(--sans);letter-spacing:-.03em}.kpi span{display:block;margin-top:8px}
 .tabs{border-bottom-color:var(--line)}
-input[type=text],input[type=number],input[type=email],textarea,select{border-radius:12px;background:var(--card)}
+input[type=text],input[type=number],input[type=email],input[type=password],input[type=tel],textarea,select{border-radius:12px;background:var(--card)}
 .toc{flex-direction:column;gap:0}.toc .chip{border:0;border-top:1px solid var(--line);border-radius:0;width:100%;justify-content:space-between;padding:12px 0;background:none;color:var(--muted);font-size:var(--t3)}
 .toc .chip:first-child{border-top:0}.toc .chip:hover{color:var(--ink);background:none}.toc .chip.on{color:var(--ink);background:none}.toc .chip.on::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--blue)}
 .anat{grid-template-columns:minmax(320px,1fr) minmax(280px,420px);gap:64px;align-items:start}.figcard{padding:0;border:0}

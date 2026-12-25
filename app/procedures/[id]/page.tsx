@@ -63,7 +63,7 @@ export default function Procedure() {
       {d && <div className="card"><h2>{E("🌈")}7. Afterward</h2><ul>{d.after.map(e => <li key={e}>{e}</li>)}</ul></div>}
       <div className="card"><h2>8. Words to know</h2>{t.terms.map(x => <p key={x}><b>{x}</b>: {GLOSSARY[x]}</p>)}</div>
       <div className="card"><h2>9. Questions you might ask your doctor</h2><ul>{t.questions.map(q => <li key={q}>{q}</li>)}</ul><Link className="btn alt sm" href="/questions">Add to My questions</Link></div>
-      <div className="card"><h2>10. Sources and review</h2><p className="muted">Onconnect draft content, not yet clinician-reviewed. Each hospital does procedures a little differently. Your care team has the final word.</p></div></>
+      <div className="card"><h2>10. Sources and review</h2><p className="muted">OncoVerse draft content, not yet clinician-reviewed. Each hospital does procedures a little differently. Your care team has the final word.</p></div></>
     : <div className="card">
       <div className="progress"><i style={{ width: `${(Math.min(i, stages.length) / stages.length) * 100}%` }} /></div>
       {!last ? <><div className="muted">Stage {i + 1} of {stages.length}</div><h2>{stages[i].n}</h2>

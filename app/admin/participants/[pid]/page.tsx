@@ -48,7 +48,7 @@ export default async function ParticipantPage({ params }: { params: Promise<{ pi
 
     <section className="admsec"><h2>Sessions and transcripts</h2><p className="muted">Authorized by this participant&apos;s research consent. Open any AI message for its full report.</p>
       {d.conversations.map(c => { const ms = d.msgs.filter(m => m.conversation_id === c.id); return <details key={c.id} className="trans"><summary><b>{c.title || "Untitled"}</b> <span className="muted">{new Date(c.created_at).toLocaleString()} · {ms.length} messages</span></summary>
-        <ol>{ms.map(m => <li key={m.id} className={m.role}><span className="who">{m.role === "user" ? "Participant" : "Onconnect"}</span><p>{m.content.slice(0, 600)}{m.content.length > 600 ? "…" : ""}</p>{m.role === "assistant" && <Link href={`/admin/messages/${p.pseudonym}/${m.id}`}>Message report</Link>}</li>)}</ol></details>; })}</section>
+        <ol>{ms.map(m => <li key={m.id} className={m.role}><span className="who">{m.role === "user" ? "Participant" : "OncoVerse"}</span><p>{m.content.slice(0, 600)}{m.content.length > 600 ? "…" : ""}</p>{m.role === "assistant" && <Link href={`/admin/messages/${p.pseudonym}/${m.id}`}>Message report</Link>}</li>)}</ol></details>; })}</section>
   </>);
 }
 const f = (x: number | null) => (x == null ? "–" : String(Math.round(x * 10) / 10));

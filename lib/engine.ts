@@ -154,5 +154,5 @@ export function respond(question: string, p: Profile, lastTopic: string | null, 
   add("COMPREHENSION_CHECK", "Comprehension and Learning Engine", `teach_back?(frequency=${label("teachback_frequency", cfg.teachback_frequency)}, demonstrated=${demonstrated})`, teachback ? `offer: “${teachback.q.q}”` : "not offered", teachback ? "adapted" : "ok");
 
   const careQuestions = advice ? ["What does this mean for me specifically?"] : topic.id === "diagnosis" ? ["What does my diagnosis mean for my treatment plan?", "What will happen next, and when?", "Who can I talk to when I feel worried?"] : [`When is my ${topic.title.replace(/^[A-Z][a-z]/, c => c.toLowerCase())}, and how long will it take?`, "What do I need to do to get ready?", "Can someone I trust stay with me?"];
-  return { ...base, ...common, careQuestions, text, topicId: topic.id, used, changed: changedL, adaptations, safety: advice ? "INDIVIDUAL_ADVICE_REDIRECT" : null, source: `Onconnect approved content (draft, pending clinician review): ${topic.title}`, teachback };
+  return { ...base, ...common, careQuestions, text, topicId: topic.id, used, changed: changedL, adaptations, safety: advice ? "INDIVIDUAL_ADVICE_REDIRECT" : null, source: `OncoVerse approved content (draft, pending clinician review): ${topic.title}`, teachback };
 }

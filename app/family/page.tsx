@@ -16,7 +16,7 @@ export default function Family() {
       <h3>Topics explored</h3><p>{viewed.map(id => TOPICS.find(t => t.id === id)?.title).join(", ") || "None yet"}</p>
       <h3>Topics the child found confusing</h3><p>{conf.join(", ") || "None noted"}</p>
       <h3>Saved questions for the care team</h3><ul>{qs.map(x => <li key={x.id}>{x.text}</li>)}{!qs.length && <li className="muted">None yet</li>}</ul></div>}
-    {tab === "dir" && <><div className="banner">Listings are general descriptions of real organizations. <b>Eligibility, availability and contact details are not verified here.</b> Last verified: not yet. Always confirm on the official site. Onconnect never invents programs.</div>
+    {tab === "dir" && <><div className="banner">Listings are general descriptions of real organizations. <b>Eligibility, availability and contact details are not verified here.</b> Last verified: not yet. Always confirm on the official site. OncoVerse never invents programs.</div>
       <input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Search resources…" aria-label="Search resources" />
       <div className="chips" style={{ margin: "12px 0" }}>{cats.map(c => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(c)}>{c}</button>)}</div>
       {list.map(r => <div className="card" key={r.name} style={{ padding: 18 }}><h3 style={{ margin: 0 }}>{r.name} <span className="tag">{r.cat}</span></h3><p style={{ margin: "6px 0" }}>{r.desc}</p><div className="muted">{r.org} · {r.geo} · Eligibility: see official site · Last verified: not yet</div><a href={r.url} target="_blank" rel="noopener noreferrer">{r.url.replace("https://", "")}</a></div>)}</>}</>);

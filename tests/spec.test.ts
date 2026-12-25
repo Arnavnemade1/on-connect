@@ -1,4 +1,4 @@
-// Acceptance tests mapped to the Onconnect specification (Part XVIII and Part XX). Each describe block names the section it verifies.
+// Acceptance tests mapped to the OncoVerse specification (Part XVIII and Part XX). Each describe block names the section it verifies.
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PROFILE, respond, type Profile } from "@/lib/engine";
 import { adapt, DEFAULT_MEMORY, detectSignals, detectStatements, editRecord, effective, recordCheck, reverseEvent, startSession, type Memory } from "@/lib/memory";

@@ -53,7 +53,7 @@ function Demo() {
         <div className="answer">
           <div className="who">Child, ages {age.replace("-", " to ")}</div><p className="q">{q}</p>
           {after && <><div className="who">Reader</div><p className="q">I don&apos;t get it, can you explain that more simply?</p></>}
-          <div className="who">Onconnect</div>
+          <div className="who">OncoVerse</div>
           <div className="text" key={r.text}><Md text={r.text} /></div>
           <button className="pillbtn" onClick={() => setAfter(a => !a)}>{after ? "Back to the first answer" : "Reply: “I don't get it”"}</button>
         </div>
@@ -74,17 +74,17 @@ export default function Landing() {
   return (
     <div className="lp">
       <header className="lpnav">
-        <Link href="/" className="logo" aria-label="Onconnect"><span className="mark"><i /></span>Onconnect</Link>
+        <Link href="/" className="logo" aria-label="OncoVerse"><span className="mark"><i /></span>OncoVerse</Link>
         <nav aria-label="Sections"><a href="#demo">Product</a><a href="#who">Who it&apos;s for</a><a href="#how">How it works</a><a href="#research">Research</a><a href="#care">Care</a></nav>
         <span className="grow" />
-        <Link href="/account" className="pbtn dark">Log in</Link><Link href="/chat" className="pbtn light">Open Onconnect <ArrowUpRight size={15} /></Link>
+        <Link href="/account" className="pbtn dark">Log in</Link><Link href="/chat" className="pbtn light">Open OncoVerse <ArrowUpRight size={15} /></Link>
       </header>
 
       <section className="lphero">
         <Starfield />
         <h1 className="display"><span>Explained</span><span>for you</span></h1>
         <div className="herofoot">
-          <p>Onconnect explains procedures and scans to children and adults with cancer, and their families. It rewrites each answer for the reader, adapts to how they are feeling, and records how every answer was made.</p>
+          <p>OncoVerse explains procedures and scans to children and adults with cancer, and their families. It rewrites each answer for the reader, adapts to how they are feeling, and records how every answer was made.</p>
           <div className="heroctas"><Link href="/chat" className="pbtn light">Ask a question <ArrowRight size={15} /></Link><a href="#demo" className="pbtn dark">See it adapt</a></div>
         </div>
       </section>
@@ -94,9 +94,9 @@ export default function Landing() {
       </section>
 
       <section className="lpsec"><div className="lpcol narrow">
-        <p className="lead">A child of eight and a teenager of sixteen should not get the same explanation of an MRI. Onconnect writes for the reader in front of it, adjusts when they say it was too hard or too long, and shows its work.</p>
+        <p className="lead">A child of eight and a teenager of sixteen should not get the same explanation of an MRI. OncoVerse writes for the reader in front of it, adjusts when they say it was too hard or too long, and shows its work.</p>
         <p className="lead">Adults get the same care in a different register: plain, respectful information grounded in sources, with the same attention to stress and confusion.</p>
-        <p className="note"><em>Prototype.</em> Content is a draft pending clinician review. Onconnect is general education, not advice about anyone&apos;s own care.</p>
+        <p className="note"><em>Prototype.</em> Content is a draft pending clinician review. OncoVerse is general education, not advice about anyone&apos;s own care.</p>
       </div></section>
 
       <section className="lpsec" id="who"><div className="lpcol"><div className="eyebrow">Who it is for</div><h2 className="big">One platform, five views.</h2>
@@ -119,8 +119,8 @@ export default function Landing() {
           <div><h3>Open to review</h3><p>Every answer lists what it used, what it changed and what it did not do. Clinicians can rate any answer, and ratings feed the research tools.</p></div>
         </div></div></section>
 
-      <section className="lpend"><h2 className="big">Ask your first question.</h2><Link href="/chat" className="pbtn light lg">Open Onconnect <ArrowUpRight size={16} /></Link></section>
-      <footer className="lpfoot"><span>Onconnect, a research prototype for general education. Not a medical device.</span><span className="grow" /><Link href="/privacy">Privacy</Link><Link href="/method">Method</Link><Link href="/account">Account</Link></footer>
+      <section className="lpend"><h2 className="big">Ask your first question.</h2><Link href="/chat" className="pbtn light lg">Open OncoVerse <ArrowUpRight size={16} /></Link></section>
+      <footer className="lpfoot"><span>OncoVerse, a research prototype for general education. Not a medical device.</span><span className="grow" /><Link href="/privacy">Privacy</Link><Link href="/method">Method</Link><Link href="/account">Account</Link></footer>
     </div>
   );
 }

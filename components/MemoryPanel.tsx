@@ -1,5 +1,5 @@
 "use client";
-// The reader's own view of what Onconnect remembers (spec 7, 15.1, 22.2, 22.6 G): current settings against the starting point,
+// The reader's own view of what OncoVerse remembers (spec 7, 15.1, 22.2, 22.6 G): current settings against the starting point,
 // every change with its reason and an undo, and every memory record with confirm, correct, mark outdated and delete.
 import { useState } from "react";
 import { Check, Pencil, RotateCcw, Trash2 } from "lucide-react";

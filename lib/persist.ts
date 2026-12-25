@@ -61,7 +61,7 @@ export async function persistRecord(sb: SupabaseClient, uid: string, body: Recor
 }
 
 /** Uploads what someone did on this device before (or without) being signed in: chats, quick checks, check-ins and memory
- *  checks. Runs on sign-in, so a child who used Onconnect as a guest and then made an account (or later connected a
+ *  checks. Runs on sign-in, so a child who used OncoVerse as a guest and then made an account (or later connected a
  *  parent, physician or the study) keeps their whole history in the account, and the people they connect with see it.
  *  Idempotent: rows that already exist are left as they are. */
 export interface ImportBody {

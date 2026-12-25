@@ -136,5 +136,5 @@ const BASE_TOPICS: Topic[] = [
     questions: ["Can you explain my diagnosis in plain words?", "What should I expect next?", "Who can I ask when I think of questions later?"] },
 ];
 export const TOPICS: Topic[] = [...BASE_TOPICS.map(t => ({ ...t, fam: BASE_FAMILY[t.id] })), ...MORE_TOPICS];
-export const SOURCE = { title: "Onconnect approved content (draft)", org: "Onconnect", reviewed: "Pending clinician review" };
+export const SOURCE = { title: "OncoVerse approved content (draft)", org: "OncoVerse", reviewed: "Pending clinician review" };
 export const PROFILES: Record<Level, string> = { "3-5": "Preschool", "6-8": "Early school age", "9-12": "Middle childhood", "13-15": "Early adolescence", "16-18": "Later adolescence" };

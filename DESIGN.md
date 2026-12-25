@@ -1,4 +1,4 @@
-# Onconnect design direction
+# OncoVerse design direction
 
 Standard: AVStack's taste rules (clean, modern, premium, professionally directed). Reference points: Linear for precision, an Apple product launch for restraint, and the GPT-6 Astra launch page for the landing page and the overall mood: near-black, light-weight oversized type, hairline rules, pill buttons, one quiet moving element.
 The interface is for children with cancer and their families, so it must also read as calm, plain and trustworthy. Quiet is the premium here.

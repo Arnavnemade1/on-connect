@@ -45,7 +45,7 @@ export function ContextEditor({ patientId, kind, mine, others, onSaved }: { pati
     <textarea id={"cb-" + kind} className="big" maxLength={4000} value={body} onChange={e => setBody(e.target.value)} placeholder={kind === "physician" ? "What they've been told, what to emphasize, words to avoid, upcoming procedures…" : "How they like things explained, what worries them, what they've been told…"} />
     <div className="lblrow"><label htmlFor={"cu-" + kind}>Culture and background <span className="muted">(optional)</span></label><DictateButton onText={add(setCulture)} /></div>
     <textarea id={"cu-" + kind} rows={3} maxLength={1500} value={culture} onChange={e => setCulture(e.target.value)} placeholder={kind === "parent" ? "Anything about your family's culture, faith, language or traditions that should shape how things are explained: for example food or fasting practices, who makes decisions, words or topics to handle gently." : "Cultural, faith or language considerations relevant to explanations."} />
-    <p className="muted">Onconnect only brings this up when it actually matters for an explanation, never just to mention it.</p>
+    <p className="muted">OncoVerse only brings this up when it actually matters for an explanation, never just to mention it.</p>
     <div className="row"><button className="btn" onClick={save}><Save size={15} />Save</button>{msg && <span className="muted" role="status">{msg}</span>}</div></div>);
 }
 

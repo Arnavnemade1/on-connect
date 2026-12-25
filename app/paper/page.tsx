@@ -26,7 +26,7 @@ export default function Paper() {
     <div className="eyebrow">Research · Paper</div><h1>Paper draft from your data</h1>
     <p>A write-up assembled from the evaluation harness, audit log and study data in this browser. Numbers are filled in automatically; anything missing is marked. Re-run the experiments and this page updates.</p>
     <div className="callout"><b>A draft, not a result.</b> It states only what the data show, flags missing pieces, and keeps the limitations. Check every sentence and every reference before it goes on a board or into a submission.</div>
-    <div className="row" style={{ marginTop: 0, marginBottom: 14 }}><button className="btn" onClick={() => dl("onconnect-paper-draft.md", body)}>Download Markdown</button><button className="btn alt" onClick={() => navigator.clipboard?.writeText(body)}>Copy</button><button className="btn alt" onClick={() => window.print()}>Print / PDF</button>
+    <div className="row" style={{ marginTop: 0, marginBottom: 14 }}><button className="btn" onClick={() => dl("oncoverse-paper-draft.md", body)}>Download Markdown</button><button className="btn alt" onClick={() => navigator.clipboard?.writeText(body)}>Copy</button><button className="btn alt" onClick={() => window.print()}>Print / PDF</button>
       <span className={"tag"} style={{ marginLeft: "auto" }}>Abstract {wc} words{wc > 250 ? " · over 250" : ""}</span></div>
     <div className="card"><Doc md={body} /></div>
   </>);

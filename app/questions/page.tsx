@@ -11,7 +11,7 @@ export default function Questions() {
   const t = TOPICS.find(x => x.id === topic)!; const add = (tx: string, c: string) => tx.trim() && !qs.some(q => q.text === tx) && setQs(a => [...a, { id: Math.random().toString(36).slice(2), text: tx.trim(), cat: c, answered: false }]);
   const clarify = async () => { setBusy(true); try { const r = await fetch("/api/clarify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) }); setText((await r.json()).text); } catch {} setBusy(false); };
   const shown = qs.filter(q => f === "All" || q.cat === f);
-  return (<><div className="eyebrow">Question builder</div><h1>My questions</h1><p className="muted">Build a list to bring to your healthcare team{team.docs.length ? ", or send questions straight to your physician" : ""}. Onconnect helps with wording but does not answer personal medical questions.</p>
+  return (<><div className="eyebrow">Question builder</div><h1>My questions</h1><p className="muted">Build a list to bring to your healthcare team{team.docs.length ? ", or send questions straight to your physician" : ""}. OncoVerse helps with wording but does not answer personal medical questions.</p>
     <CareTeamCard />
     <div className="card"><h2>Add a question</h2><input type="text" value={text} onChange={e => setText(e.target.value)} placeholder="Write your own question…" aria-label="Your question" />
       <div className="chips" style={{ margin: "10px 0" }}>{CATS.map(c => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(c)}>{c}</button>)}</div>

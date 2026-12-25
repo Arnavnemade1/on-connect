@@ -193,8 +193,8 @@ export default function Chat() {
   const speak = (m: Msg) => { if (voice.speaking === m.id) return voice.stop(); bumpUsage("readAloud"); voice.speak(m.id, m.text, lang.speech); };
   const copy = (m: Msg) => { navigator.clipboard?.writeText(m.text); setCopied(m.id); setTimeout(() => setCopied(null), 1200); };
   const save = (m: Msg) => setMarks(b => b.some(x => x.id === m.id) ? b.filter(x => x.id !== m.id) : [...b, { id: m.id, title: TOPICS.find(t => t.id === m.reply?.topicId)?.title ?? "Explanation", text: m.text, ts: new Date().toISOString() }]);
-  const exportMd = () => { const body = msgs.map(m => `**${m.role === "user" ? "You" : "Onconnect"}:** ${m.text}`).join("\n\n"); const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([`# Onconnect conversation\n_${new Date().toLocaleString()} · ages ${profile.age} · ${lang.name}_\n\n${body}\n\n---\nGeneral education only, not advice about your own care. Draft content pending clinician review.\n`], { type: "text/markdown" })); a.download = "onconnect-conversation.md"; a.click(); };
+  const exportMd = () => { const body = msgs.map(m => `**${m.role === "user" ? "You" : "OncoVerse"}:** ${m.text}`).join("\n\n"); const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([`# OncoVerse conversation\n_${new Date().toLocaleString()} · ages ${profile.age} · ${lang.name}_\n\n${body}\n\n---\nGeneral education only, not advice about your own care. Draft content pending clinician review.\n`], { type: "text/markdown" })); a.download = "oncoverse-conversation.md"; a.click(); };
 
   const onSel = () => { const s = window.getSelection(); const t = s?.toString().trim() ?? ""; if (!t || t.length > 40 || !s?.anchorNode?.parentElement?.closest(".btext")) { setPick(null); return; }
     const r = s.getRangeAt(0).getBoundingClientRect(); setPick({ text: t, x: r.left + r.width / 2, y: r.top }); };
@@ -240,8 +240,8 @@ export default function Chat() {
 
   return (<div className="chatwrap">
     <div className="chathead">
-      {patient ? <Link href="/setup" className="profpill" title="Edit your profile">Onconnect <span>{aud === "adult" ? "Adult patient" : profile.updatedAt ? `Ages ${profile.age} · ${profile.detail}` : "Set up your profile"}</span></Link>
-        : <span className="profpill">Onconnect <span>{aud === "physician" ? "Physician information assistant" : "For parents and caregivers"}</span></span>}
+      {patient ? <Link href="/setup" className="profpill" title="Edit your profile">OncoVerse <span>{aud === "adult" ? "Adult patient" : profile.updatedAt ? `Ages ${profile.age} · ${profile.detail}` : "Set up your profile"}</span></Link>
+        : <span className="profpill">OncoVerse <span>{aud === "physician" ? "Physician information assistant" : "For parents and caregivers"}</span></span>}
       <span className="grow" />
       {sync.configured && <Link href="/account" className="savedpill" title={sync.user ? "Conversations and adaptation history are saved to your account" : "Not signed in: this conversation is kept only in this browser"}>{sync.user ? <><Cloud size={14} />Saved</> : <><CloudOff size={14} />Not saved</>}</Link>}
       <button className={"statuspill " + (health ? (health.ok ? "ok" : "warn") : "")} onClick={checkHealth} title={health ? `${health.model || "model"}: ${health.status}. Click to re-check.` : "Checking…"}><i className="dot" />{health ? (health.ok ? "Model online" : "Offline mode") : "Checking"}</button>
@@ -285,9 +285,9 @@ export default function Chat() {
               {m.reply.topicId && <div className="src"><ShieldCheck size={13} />{m.reply.source}</div>}
               <details><summary>Why this explanation?</summary>
                 {m.reply.safety?.startsWith("SUPPORT") ? <p>This was a safety message. Nothing was personalized.</p> : <>
-                  <b>What Onconnect used</b><ul>{m.reply.used.map(u => <li key={u}>{u}</li>)}</ul>
-                  <b>What Onconnect changed</b><ul>{m.reply.changed.map(u => <li key={u}>{u}</li>)}</ul></>}
-                <b>What Onconnect did not do</b><ul>{m.reply.notDone.map(u => <li key={u}>{u}</li>)}</ul></details>
+                  <b>What OncoVerse used</b><ul>{m.reply.used.map(u => <li key={u}>{u}</li>)}</ul>
+                  <b>What OncoVerse changed</b><ul>{m.reply.changed.map(u => <li key={u}>{u}</li>)}</ul></>}
+                <b>What OncoVerse did not do</b><ul>{m.reply.notDone.map(u => <li key={u}>{u}</li>)}</ul></details>
               <div className={"acts" + (m.id === lastBot?.id ? " last" : "")}>
                 <button title="Copy" aria-label="Copy" onClick={() => copy(m)}>{copied === m.id ? <Check size={16} /> : <Copy size={16} />}</button>
                 <button title="Read aloud" aria-label="Read aloud" onClick={() => speak(m)}>{voice.speaking === m.id ? <Square size={14} fill="currentColor" /> : <Volume2 size={16} />}</button>
@@ -313,7 +313,7 @@ export default function Chat() {
     {toast && <div className="toast" role="status">{toast}</div>}
     {pick && <div className="defpop" style={{ left: Math.max(8, Math.min(pick.x - 130, innerWidth - 270)), top: Math.max(8, pick.y - 12), transform: "translateY(-100%)" }} onMouseDown={e => e.preventDefault()}>
       {def ? <><b>{def.term}</b><p>{def.simple}</p><div className="muted">{def.example}</div></> : <p style={{ margin: 0 }}>“{pick.text}” isn't in the word list.</p>}
-      <div className="row"><button className="btn sm" onClick={() => { send(`What does ${pick.text} mean?`); setPick(null); }}>Ask Onconnect</button><button className="btn alt sm" onClick={() => setPick(null)}>Close</button></div></div>}
+      <div className="row"><button className="btn sm" onClick={() => { send(`What does ${pick.text} mean?`); setPick(null); }}>Ask OncoVerse</button><button className="btn alt sm" onClick={() => setPick(null)}>Close</button></div></div>}
     {researchAccess && <aside className={"drawer" + (drawer ? " open" : "")} aria-label="Research panel">
       <div className="drawerhead"><div><div className="eyebrow" style={{ marginBottom: 4 }}>Research panel</div><h2 style={{ margin: 0 }}>How this was made</h2></div><button className="ib" onClick={() => setDrawer(false)} aria-label="Close"><X size={16} /></button></div>
       <div className="tabs" role="tablist">{([["answer", "Message report"], ["memory", "Memory"], ["trace", "Algorithm"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>

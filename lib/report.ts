@@ -99,7 +99,7 @@ export function buildReport(msgs: Msg[], profile: Profile): ReportData {
 export const fmt = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
 export function reportMarkdown(d: ReportData, title: string): string {
-  const L: string[] = [`# Onconnect session report`, `_${title} · generated ${new Date().toLocaleString()} · ages ${d.profile.age}, ${d.profile.detail} detail_`, "", d.headline, "",
+  const L: string[] = [`# OncoVerse session report`, `_${title} · generated ${new Date().toLocaleString()} · ages ${d.profile.age}, ${d.profile.detail} detail_`, "", d.headline, "",
     ...(d.insights.length ? ["## Key findings", "", ...d.insights.map(f => `- ${f.text}`), ""] : []),
     "## Measurements", "", "| Reply | Topic | Target grade | Measured grade | Words | Signals | Reading level used | Model |", "|---|---|---|---|---|---|---|---|"];
   d.turns.forEach(t => L.push(`| ${t.n} | ${t.reply.topicId ?? "general"} | ${t.target ?? "n/a"} | ${t.grade ?? "n/a"} | ${t.words ?? "n/a"}${t.maxWords ? ` / ${t.maxWords}` : ""} | ${t.signals.map(s => SIGNAL_LABEL[s]).join("; ") || "none"} | ${label("reading_level", t.cfg.reading_level)} | ${t.reply.model ?? "templates"} |`));

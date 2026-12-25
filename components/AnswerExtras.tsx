@@ -19,7 +19,7 @@ export function Citations({ reply }: { reply: Reply }) {
   if (!list.length) return null;
   return (<details className="cites"><summary>Where this information comes from <span className="muted">{list.length} {list.length === 1 ? "source" : "sources"}</span></summary>
     <ol>{list.map(({ n, s }) => <li key={s.id} value={perClaim ? n : undefined}><a href={s.url} target="_blank" rel="noreferrer">{s.title}<ArrowUpRight size={12} /></a><span>{s.org}</span><span className="muted">{TYPE_LABEL[s.type]}{s.reviewed ? ` · reviewed ${s.reviewed}` : ""} · link checked {s.verified}</span></li>)}</ol>
-    {!perClaim && <p className="muted">This answer came from Onconnect&apos;s draft content. These sources cover the topic but were not matched to each sentence.</p>}
+    {!perClaim && <p className="muted">This answer came from OncoVerse&apos;s draft content. These sources cover the topic but were not matched to each sentence.</p>}
     {perClaim && reply.citations!.weak > 0 && <p className="muted">{reply.citations!.weak} citation{reply.citations!.weak === 1 ? "" : "s"} matched the source only weakly. Check the original if it matters.</p>}
   </details>);
 }
